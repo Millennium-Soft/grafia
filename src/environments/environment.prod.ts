@@ -4,11 +4,12 @@ export const environment: EnvironmentConfig = {
   production: true,
   platformTarget: 'web',
   firebase: {
-    apiKey: '',
-    authDomain: '',
-    projectId: '',
-    storageBucket: '',
-    messagingSenderId: '',
-    appId: '',
+    apiKey: 'AIzaSyADdS0qJWZQLXOEm5KKiLzCrZwE1qWXXtk',
+    authDomain: 'grafia-85a7b.firebaseapp.com',
+    projectId: 'grafia-85a7b',
+    storageBucket: 'grafia-85a7b.firebasestorage.app',
+    messagingSenderId: '44585890571',
+    appId: '1:44585890571:web:c1c12de35b4b26c218680e',
+    measurementId: 'G-RS1BSKSGM0',
   },
 };

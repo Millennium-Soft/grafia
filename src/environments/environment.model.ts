@@ -8,5 +8,6 @@ export interface EnvironmentConfig {
     storageBucket: string;
     messagingSenderId: string;
     appId: string;
+    measurementId?: string;
   };
 }

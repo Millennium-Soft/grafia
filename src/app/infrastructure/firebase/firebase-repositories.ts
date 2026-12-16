@@ -43,13 +43,33 @@ import { validateDatabaseSnapshot } from '../../shared/utils/snapshot.utils';
 import { createEntityId, normalizeSpanishWord } from '../../shared/utils/text.utils';
 import { AppAuthService } from './firebase-auth.service';
 
+function stripUndefined<T>(value: T): T {
+  if (Array.isArray(value)) {
+    return value.map((item) => stripUndefined(item)) as unknown as T;
+  }
+  if (value && typeof value === 'object') {
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+      if (v !== undefined) {
+        out[k] = stripUndefined(v);
+      }
+    }
+    return out as T;
+  }
+  return value;
+}
+
 @Injectable({ providedIn: 'root' })
 export class FirebaseContextService {
   readonly firestore = inject(Firestore);
   private readonly auth = inject(AppAuthService);
 
   get ownerUid(): string {
-    return this.auth.currentUser()?.uid ?? 'public';
+    const uid = this.auth.currentUser()?.uid;
+    if (!uid) {
+      throw new Error('Se requiere una sesión autenticada para acceder a Firestore.');
+    }
+    return uid;
   }
 
   collectionRef(name: string) {
@@ -66,18 +86,74 @@ export class FirebaseInstitutionRepository extends InstitutionRepository {
   private readonly ctx = inject(FirebaseContextService);
 
   async list(): Promise<Institution[]> {
-    const q = query(
-      this.ctx.collectionRef('institutions'),
-      where('ownerUid', '==', this.ctx.ownerUid),
-    );
+    const uid = this.ctx.ownerUid;
+    const q = query(this.ctx.collectionRef('institutions'), where('ownerUid', '==', uid));
     const snap = await getDocs(q);
     if (snap.empty) {
-      const seed = createInitialSnapshot();
-      const first = { ...seed.institutions[0], ownerUid: this.ctx.ownerUid };
-      await setDoc(this.ctx.docRef('institutions', first.id), first);
-      return [seed.institutions[0]];
+      return [await this.seedWorkspaceForUser(uid)];
     }
     return snap.docs.map((d) => d.data() as Institution);
+  }
+
+  private async seedWorkspaceForUser(uid: string): Promise<Institution> {
+    const seed = createInitialSnapshot();
+    const uidPrefix = uid.slice(0, 10);
+    const instId = `inst_${uidPrefix}_demo`;
+    const first: Institution = {
+      ...seed.institutions[0],
+      id: instId,
+    };
+
+    const batch = writeBatch(this.ctx.firestore);
+    batch.set(this.ctx.docRef('institutions', instId), stripUndefined({ ...first, ownerUid: uid }));
+
+    const wordIdMap = new Map<string, string>();
+    for (const w of seed.words) {
+      const nextWordId = `${w.id}_${uidPrefix}`;
+      wordIdMap.set(w.id, nextWordId);
+      batch.set(
+        this.ctx.docRef('words', nextWordId),
+        stripUndefined({
+          ...w,
+          id: nextWordId,
+          institutionId: instId,
+          ownerUid: uid,
+        }),
+      );
+    }
+
+    const partIds: string[] = [];
+    for (const p of seed.participants) {
+      const nextPartId = `${p.id}_${uidPrefix}`;
+      partIds.push(nextPartId);
+      batch.set(
+        this.ctx.docRef('participants', nextPartId),
+        stripUndefined({
+          ...p,
+          id: nextPartId,
+          institutionId: instId,
+          ownerUid: uid,
+        }),
+      );
+    }
+
+    for (const c of seed.contests) {
+      const nextContestId = `${c.id}_${uidPrefix}`;
+      batch.set(
+        this.ctx.docRef('contests', nextContestId),
+        stripUndefined({
+          ...c,
+          id: nextContestId,
+          institutionId: instId,
+          wordIds: c.wordIds.map((wid) => wordIdMap.get(wid) ?? wid),
+          participantIds: partIds,
+          ownerUid: uid,
+        }),
+      );
+    }
+
+    await batch.commit();
+    return first;
   }
 
   async getById(id: string): Promise<Institution | null> {
@@ -93,16 +169,23 @@ export class FirebaseInstitutionRepository extends InstitutionRepository {
       createdAt: now,
       updatedAt: now,
     };
-    await setDoc(this.ctx.docRef('institutions', entity.id), {
-      ...entity,
-      ownerUid: this.ctx.ownerUid,
-    });
+    await setDoc(
+      this.ctx.docRef('institutions', entity.id),
+      stripUndefined({
+        ...entity,
+        ownerUid: this.ctx.ownerUid,
+      }),
+    );
     return entity;
   }
 
   async update(id: string, patch: Partial<Institution>): Promise<Institution> {
     const updatedAt = new Date().toISOString();
-    await updateDoc(this.ctx.docRef('institutions', id), { ...patch, updatedAt });
+    const { id: _id, createdAt: _createdAt, ...safePatch } = patch;
+    await updateDoc(
+      this.ctx.docRef('institutions', id),
+      stripUndefined({ ...safePatch, updatedAt }),
+    );
     const updated = await this.getById(id);
     if (!updated) throw new Error('Institución no encontrada tras actualizar.');
     return updated;
@@ -146,10 +229,13 @@ export class FirebaseWordRepository extends WordRepository {
       createdAt: now,
       updatedAt: now,
     };
-    await setDoc(this.ctx.docRef('words', entry.id), {
-      ...entry,
-      ownerUid: this.ctx.ownerUid,
-    });
+    await setDoc(
+      this.ctx.docRef('words', entry.id),
+      stripUndefined({
+        ...entry,
+        ownerUid: this.ctx.ownerUid,
+      }),
+    );
     return entry;
   }
 
@@ -169,10 +255,13 @@ export class FirebaseWordRepository extends WordRepository {
         createdAt: now,
         updatedAt: now,
       };
-      batch.set(this.ctx.docRef('words', entry.id), {
-        ...entry,
-        ownerUid: this.ctx.ownerUid,
-      });
+      batch.set(
+        this.ctx.docRef('words', entry.id),
+        stripUndefined({
+          ...entry,
+          ownerUid: this.ctx.ownerUid,
+        }),
+      );
       return entry;
     });
     await batch.commit();
@@ -180,14 +269,15 @@ export class FirebaseWordRepository extends WordRepository {
   }
 
   async update(id: string, patch: Partial<WordEntry>): Promise<WordEntry> {
+    const { id: _id, institutionId: _inst, createdAt: _createdAt, ...safePatch } = patch;
     const nextPatch: Record<string, unknown> = {
-      ...patch,
+      ...safePatch,
       updatedAt: new Date().toISOString(),
     };
     if (patch.word !== undefined) {
       nextPatch['normalizedWord'] = normalizeSpanishWord(patch.word);
     }
-    await updateDoc(this.ctx.docRef('words', id), nextPatch);
+    await updateDoc(this.ctx.docRef('words', id), stripUndefined(nextPatch));
     const updated = await this.getById(id);
     if (!updated) throw new Error('Palabra no encontrada tras actualizar.');
     return updated;
@@ -233,10 +323,13 @@ export class FirebaseParticipantRepository extends ParticipantRepository {
       createdAt: now,
       updatedAt: now,
     };
-    await setDoc(this.ctx.docRef('participants', entry.id), {
-      ...entry,
-      ownerUid: this.ctx.ownerUid,
-    });
+    await setDoc(
+      this.ctx.docRef('participants', entry.id),
+      stripUndefined({
+        ...entry,
+        ownerUid: this.ctx.ownerUid,
+      }),
+    );
     return entry;
   }
 
@@ -250,10 +343,13 @@ export class FirebaseParticipantRepository extends ParticipantRepository {
         createdAt: now,
         updatedAt: now,
       };
-      batch.set(this.ctx.docRef('participants', entry.id), {
-        ...entry,
-        ownerUid: this.ctx.ownerUid,
-      });
+      batch.set(
+        this.ctx.docRef('participants', entry.id),
+        stripUndefined({
+          ...entry,
+          ownerUid: this.ctx.ownerUid,
+        }),
+      );
       return entry;
     });
     await batch.commit();
@@ -261,10 +357,14 @@ export class FirebaseParticipantRepository extends ParticipantRepository {
   }
 
   async update(id: string, patch: Partial<Participant>): Promise<Participant> {
-    await updateDoc(this.ctx.docRef('participants', id), {
-      ...patch,
-      updatedAt: new Date().toISOString(),
-    });
+    const { id: _id, institutionId: _inst, createdAt: _createdAt, ...safePatch } = patch;
+    await updateDoc(
+      this.ctx.docRef('participants', id),
+      stripUndefined({
+        ...safePatch,
+        updatedAt: new Date().toISOString(),
+      }),
+    );
     const updated = await this.getById(id);
     if (!updated) throw new Error('Participante no encontrado tras actualizar.');
     return updated;
@@ -302,18 +402,25 @@ export class FirebaseContestRepository extends ContestRepository {
       createdAt: now,
       updatedAt: now,
     };
-    await setDoc(this.ctx.docRef('contests', entry.id), {
-      ...entry,
-      ownerUid: this.ctx.ownerUid,
-    });
+    await setDoc(
+      this.ctx.docRef('contests', entry.id),
+      stripUndefined({
+        ...entry,
+        ownerUid: this.ctx.ownerUid,
+      }),
+    );
     return entry;
   }
 
   async update(id: string, patch: Partial<Contest>): Promise<Contest> {
-    await updateDoc(this.ctx.docRef('contests', id), {
-      ...patch,
-      updatedAt: new Date().toISOString(),
-    });
+    const { id: _id, institutionId: _inst, createdAt: _createdAt, ...safePatch } = patch;
+    await updateDoc(
+      this.ctx.docRef('contests', id),
+      stripUndefined({
+        ...safePatch,
+        updatedAt: new Date().toISOString(),
+      }),
+    );
     const updated = await this.getById(id);
     if (!updated) throw new Error('Concurso no encontrado tras actualizar.');
     return updated;
@@ -354,10 +461,13 @@ export class FirebaseResultsRepository extends ResultsRepository {
   }
 
   async save(result: ContestResult): Promise<ContestResult> {
-    await setDoc(this.ctx.docRef('results', result.id), {
-      ...result,
-      ownerUid: this.ctx.ownerUid,
-    });
+    await setDoc(
+      this.ctx.docRef('results', result.id),
+      stripUndefined({
+        ...result,
+        ownerUid: this.ctx.ownerUid,
+      }),
+    );
     return result;
   }
 
@@ -371,31 +481,44 @@ export class FirebaseSettingsRepository extends SettingsRepository {
   private readonly ctx = inject(FirebaseContextService);
 
   async get(): Promise<AppSettings> {
-    const docId = `settings_${this.ctx.ownerUid}`;
+    const uid = this.ctx.ownerUid;
+    const docId = `settings_${uid}`;
     const snap = await getDoc(this.ctx.docRef('settings', docId));
     if (!snap.exists()) {
       const defaults = createInitialSnapshot().settings;
-      await setDoc(this.ctx.docRef('settings', docId), {
+      const created: AppSettings = {
         ...defaults,
         id: docId,
-        ownerUid: this.ctx.ownerUid,
-      });
-      return defaults;
+        activeInstitutionId: `inst_${uid.slice(0, 10)}_demo`,
+        updatedAt: new Date().toISOString(),
+      };
+      await setDoc(
+        this.ctx.docRef('settings', docId),
+        stripUndefined({
+          ...created,
+          ownerUid: uid,
+        }),
+      );
+      return created;
     }
     return snap.data() as AppSettings;
   }
 
   async save(settings: AppSettings): Promise<AppSettings> {
-    const docId = `settings_${this.ctx.ownerUid}`;
+    const uid = this.ctx.ownerUid;
+    const docId = `settings_${uid}`;
     const next: AppSettings = {
       ...settings,
       id: docId,
       updatedAt: new Date().toISOString(),
     };
-    await setDoc(this.ctx.docRef('settings', docId), {
-      ...next,
-      ownerUid: this.ctx.ownerUid,
-    });
+    await setDoc(
+      this.ctx.docRef('settings', docId),
+      stripUndefined({
+        ...next,
+        ownerUid: uid,
+      }),
+    );
     return next;
   }
 }
@@ -452,19 +575,28 @@ export class FirebaseBackupRepository extends BackupRepository {
     const uid = this.ctx.ownerUid;
 
     for (const inst of check.snapshot.institutions) {
-      batch.set(this.ctx.docRef('institutions', inst.id), { ...inst, ownerUid: uid });
+      batch.set(this.ctx.docRef('institutions', inst.id), stripUndefined({ ...inst, ownerUid: uid }));
     }
     for (const word of check.snapshot.words) {
-      batch.set(this.ctx.docRef('words', word.id), { ...word, ownerUid: uid });
+      batch.set(this.ctx.docRef('words', word.id), stripUndefined({ ...word, ownerUid: uid }));
     }
     for (const part of check.snapshot.participants) {
-      batch.set(this.ctx.docRef('participants', part.id), { ...part, ownerUid: uid });
+      batch.set(
+        this.ctx.docRef('participants', part.id),
+        stripUndefined({ ...part, ownerUid: uid }),
+      );
     }
     for (const contest of check.snapshot.contests) {
-      batch.set(this.ctx.docRef('contests', contest.id), { ...contest, ownerUid: uid });
+      batch.set(
+        this.ctx.docRef('contests', contest.id),
+        stripUndefined({ ...contest, ownerUid: uid }),
+      );
     }
     for (const result of check.snapshot.results) {
-      batch.set(this.ctx.docRef('results', result.id), { ...result, ownerUid: uid });
+      batch.set(
+        this.ctx.docRef('results', result.id),
+        stripUndefined({ ...result, ownerUid: uid }),
+      );
     }
     await batch.commit();
 
@@ -482,7 +614,9 @@ export class FirebaseBackupRepository extends BackupRepository {
   }
 
   async createLocalBackup(): Promise<BackupFileInfo> {
-    throw new Error('Las copias de seguridad automáticas en disco solo están disponibles en Grafía Desktop.');
+    throw new Error(
+      'Las copias de seguridad automáticas en disco solo están disponibles en Grafía Desktop.',
+    );
   }
 
   async restoreLocalBackup(): Promise<RestoreSummary> {

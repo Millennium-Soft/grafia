@@ -3,6 +3,7 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { ButtonModule } from 'primeng/button';
 import { InputTextModule } from 'primeng/inputtext';
+import { AppStateService } from '../../core/services/app-state.service';
 import { NotificationService } from '../../core/services/notification.service';
 import { AppAuthService } from '../../infrastructure/firebase/firebase-auth.service';
 import { GrafiaLogoComponent } from '../../shared/components/grafia-logo.component';
@@ -113,6 +114,7 @@ import { GrafiaLogoComponent } from '../../shared/components/grafia-logo.compone
 })
 export class AuthComponent {
   readonly auth = inject(AppAuthService);
+  private readonly appState = inject(AppStateService);
   private readonly fb = inject(FormBuilder);
   private readonly router = inject(Router);
   private readonly notifications = inject(NotificationService);
@@ -138,6 +140,7 @@ export class AuthComponent {
       } else {
         await this.auth.signIn(email, password);
       }
+      await this.appState.loadRemoteWorkspace();
       await this.router.navigate(['/admin/dashboard']);
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Error de autenticación';

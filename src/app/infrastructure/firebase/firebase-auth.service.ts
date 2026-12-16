@@ -14,12 +14,20 @@ export class AppAuthService {
   private readonly firebaseAuth = inject(Auth, { optional: true });
   private readonly userSignal = signal<User | null>(null);
   private readonly readySignal = signal<boolean>(false);
+  private resolveReady!: () => void;
+  private readonly readyPromise = new Promise<void>((resolve) => {
+    this.resolveReady = resolve;
+  });
 
-  readonly isFirebaseConfigured = Boolean(environment.firebase.apiKey && environment.firebase.projectId);
+  readonly isFirebaseConfigured = Boolean(
+    environment.platformTarget !== 'desktop' &&
+      environment.firebase.apiKey &&
+      environment.firebase.projectId,
+  );
   readonly currentUser = this.userSignal.asReadonly();
   readonly isAuthReady = this.readySignal.asReadonly();
   readonly isAuthenticated = computed(() => {
-    if (!this.isFirebaseConfigured || typeof window !== 'undefined' && Boolean(window.grafiaApi)) {
+    if (!this.isFirebaseConfigured || (typeof window !== 'undefined' && Boolean(window.grafiaApi))) {
       return true;
     }
     return this.userSignal() !== null;
@@ -29,11 +37,19 @@ export class AppAuthService {
     if (this.firebaseAuth && this.isFirebaseConfigured) {
       authState(this.firebaseAuth).subscribe((user) => {
         this.userSignal.set(user);
-        this.readySignal.set(true);
+        if (!this.readySignal()) {
+          this.readySignal.set(true);
+          this.resolveReady();
+        }
       });
     } else {
       this.readySignal.set(true);
+      this.resolveReady();
     }
+  }
+
+  waitUntilReady(): Promise<void> {
+    return this.readyPromise;
   }
 
   async signIn(email: string, password: string): Promise<void> {

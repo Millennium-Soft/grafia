@@ -1,16 +1,20 @@
-import { Injectable, computed, inject, signal } from '@angular/core';
+import { Injectable, computed, effect, inject, signal } from '@angular/core';
+import { createInitialSnapshot } from '../data/grafia-seed.data';
 import { AppSettings, Institution, VisualProfile } from '../domain';
 import { InstitutionRepository, SettingsRepository } from '../repositories';
+import { AppAuthService } from '../../infrastructure/firebase/firebase-auth.service';
 import { detectPersistenceRuntime } from '../../infrastructure/repository-providers';
 
 @Injectable({ providedIn: 'root' })
 export class AppStateService {
   private readonly institutionRepo = inject(InstitutionRepository);
   private readonly settingsRepo = inject(SettingsRepository);
+  private readonly auth = inject(AppAuthService);
 
   private readonly institutionsSignal = signal<Institution[]>([]);
   private readonly settingsSignal = signal<AppSettings | null>(null);
   private readonly initializedSignal = signal(false);
+  private lastLoadedUid: string | null = null;
 
   readonly runtimeMode = detectPersistenceRuntime();
   readonly isDesktop = typeof window !== 'undefined' && Boolean(window.grafiaApi?.isDesktop);
@@ -32,8 +36,43 @@ export class AppStateService {
     );
   });
 
+  constructor() {
+    if (this.runtimeMode === 'firebase-web') {
+      effect(() => {
+        if (!this.auth.isAuthReady()) return;
+        const user = this.auth.currentUser();
+        const uid = user?.uid ?? null;
+        if (uid && uid !== this.lastLoadedUid) {
+          this.lastLoadedUid = uid;
+          void this.loadRemoteWorkspace();
+        } else if (!uid && this.lastLoadedUid !== null) {
+          this.lastLoadedUid = null;
+          this.institutionsSignal.set([]);
+          this.settingsSignal.set(createInitialSnapshot().settings);
+        }
+      });
+    }
+  }
+
   async initialize(): Promise<void> {
     if (this.initializedSignal()) return;
+
+    if (this.runtimeMode === 'firebase-web') {
+      await this.auth.waitUntilReady();
+      if (!this.auth.currentUser()) {
+        // Unauthenticated visitor on Web: provide safe default settings without hitting Firestore
+        this.settingsSignal.set(createInitialSnapshot().settings);
+        this.initializedSignal.set(true);
+        return;
+      }
+      this.lastLoadedUid = this.auth.currentUser()!.uid;
+    }
+
+    await this.loadRemoteWorkspace();
+    this.initializedSignal.set(true);
+  }
+
+  async loadRemoteWorkspace(): Promise<void> {
     const [institutions, settings] = await Promise.all([
       this.institutionRepo.list(),
       this.settingsRepo.get(),
@@ -52,7 +91,6 @@ export class AppStateService {
     } else {
       this.settingsSignal.set(settings);
     }
-    this.initializedSignal.set(true);
   }
 
   async refreshInstitutions(): Promise<void> {

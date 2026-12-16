@@ -1,0 +1,14 @@
+{
+  "projects": {
+    "default": "grafia-85a7b"
+  },
+  "targets": {
+    "grafia-85a7b": {
+      "hosting": {
+        "web-grafia": [
+          "web-grafia"
+        ]
+      }
+    }
+  }
+}
