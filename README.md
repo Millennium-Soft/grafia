@@ -38,8 +38,9 @@ npm run electron:dist
 
 ## Configuración de Firebase Web
 
-1. Completa las credenciales de tu proyecto en `src/environments/environment.prod.ts` (y `environment.ts` si deseas probar Firestore en desarrollo).
-2. Despliega reglas de seguridad, índices y hosting desde `firebase/`:
+1. Las credenciales de tu proyecto (`grafia-85a7b` / sitio `web-grafia`) están configuradas en `src/environments/environment.ts` y `src/environments/environment.prod.ts`.
+2. Compila la versión web y despliega reglas, índices y hosting desde la raíz del proyecto:
    ```bash
-   firebase deploy --only firestore:rules,firestore:indexes,hosting
+   npm run build:web
+   firebase deploy
    ```
