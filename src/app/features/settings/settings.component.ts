@@ -1,9 +1,5 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { ButtonModule } from 'primeng/button';
-import { SelectModule } from 'primeng/select';
-import { SliderModule } from 'primeng/slider';
-import { ToggleSwitchModule } from 'primeng/toggleswitch';
 import { VisualProfile } from '../../core/domain';
 import { AppStateService } from '../../core/services/app-state.service';
 import { AudioService } from '../../core/services/audio.service';
@@ -12,7 +8,7 @@ import { NotificationService } from '../../core/services/notification.service';
 @Component({
   selector: 'app-settings',
   standalone: true,
-  imports: [FormsModule, ButtonModule, SelectModule, SliderModule, ToggleSwitchModule],
+  imports: [FormsModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="page-header">
@@ -28,37 +24,55 @@ import { NotificationService } from '../../core/services/notification.service';
           <h2>Multimedia y audio</h2>
           <div class="setting-row">
             <span>Música ambiental en concursos</span>
-            <p-toggleswitch [ngModel]="s.musicEnabled" (ngModelChange)="patch({ musicEnabled: $event })" />
+            <input
+              type="checkbox"
+              class="g-switch"
+              [ngModel]="s.musicEnabled"
+              (ngModelChange)="patch({ musicEnabled: $event })"
+            />
           </div>
           <div class="setting-row">
             <span>Volumen música ({{ (s.musicVolume * 100).toFixed(0) }}%)</span>
-            <p-slider
-              [ngModel]="s.musicVolume * 100"
-              (ngModelChange)="patch({ musicVolume: $event / 100 })"
+            <input
+              type="range"
+              class="g-slider"
               [min]="0"
               [max]="100"
-              styleClass="slider-w"
+              [ngModel]="s.musicVolume * 100"
+              (ngModelChange)="patch({ musicVolume: $event / 100 })"
             />
           </div>
           <div class="setting-row">
             <span>Efectos de sonido (clics, aciertos, cronómetro)</span>
-            <p-toggleswitch [ngModel]="s.sfxEnabled" (ngModelChange)="patch({ sfxEnabled: $event })" />
+            <input
+              type="checkbox"
+              class="g-switch"
+              [ngModel]="s.sfxEnabled"
+              (ngModelChange)="patch({ sfxEnabled: $event })"
+            />
           </div>
           <div class="setting-row">
             <span>Volumen efectos ({{ (s.sfxVolume * 100).toFixed(0) }}%)</span>
-            <p-slider
-              [ngModel]="s.sfxVolume * 100"
-              (ngModelChange)="patch({ sfxVolume: $event / 100 })"
+            <input
+              type="range"
+              class="g-slider"
               [min]="0"
               [max]="100"
-              styleClass="slider-w"
+              [ngModel]="s.sfxVolume * 100"
+              (ngModelChange)="patch({ sfxVolume: $event / 100 })"
             />
           </div>
 
           <div class="test-audio">
-            <p-button label="Probar efecto clic" size="small" severity="secondary" (onClick)="audio.playSfx('click')" />
-            <p-button label="Probar acierto" size="small" severity="secondary" (onClick)="audio.playSfx('correct')" />
-            <p-button label="Probar alerta" size="small" severity="secondary" (onClick)="audio.playSfx('beep')" />
+            <button type="button" class="g-btn g-btn-secondary g-btn-sm" (click)="audio.playSfx('click')">
+              Probar efecto clic
+            </button>
+            <button type="button" class="g-btn g-btn-secondary g-btn-sm" (click)="audio.playSfx('correct')">
+              Probar acierto
+            </button>
+            <button type="button" class="g-btn g-btn-secondary g-btn-sm" (click)="audio.playSfx('beep')">
+              Probar alerta
+            </button>
           </div>
         </div>
 
@@ -66,21 +80,34 @@ import { NotificationService } from '../../core/services/notification.service';
           <h2>Accesibilidad y experiencia visual</h2>
           <div class="setting-row">
             <span>Perfil visual predeterminado</span>
-            <p-select
-              [options]="profiles"
-              optionLabel="label"
-              optionValue="value"
+            <select
+              class="g-select"
+              style="width: auto; min-width: 170px"
               [ngModel]="s.defaultVisualProfile"
               (ngModelChange)="patch({ defaultVisualProfile: $event })"
-            />
+            >
+              @for (p of profiles; track p.value) {
+                <option [value]="p.value">{{ p.label }}</option>
+              }
+            </select>
           </div>
           <div class="setting-row">
             <span>Reducir movimiento y animaciones</span>
-            <p-toggleswitch [ngModel]="s.reducedMotion" (ngModelChange)="patch({ reducedMotion: $event })" />
+            <input
+              type="checkbox"
+              class="g-switch"
+              [ngModel]="s.reducedMotion"
+              (ngModelChange)="patch({ reducedMotion: $event })"
+            />
           </div>
           <div class="setting-row">
             <span>Alto contraste en bordes y tarjetas</span>
-            <p-toggleswitch [ngModel]="s.highContrast" (ngModelChange)="patch({ highContrast: $event })" />
+            <input
+              type="checkbox"
+              class="g-switch"
+              [ngModel]="s.highContrast"
+              (ngModelChange)="patch({ highContrast: $event })"
+            />
           </div>
         </div>
       </div>
@@ -105,9 +132,6 @@ import { NotificationService } from '../../core/services/notification.service';
       border-bottom: 1px solid var(--grafia-border);
       font-size: 0.92rem;
       font-weight: 600;
-    }
-    :host ::ng-deep .slider-w {
-      width: 150px;
     }
     .test-audio {
       display: flex;

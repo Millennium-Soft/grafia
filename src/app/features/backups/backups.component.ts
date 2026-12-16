@@ -1,10 +1,6 @@
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { ConfirmationService } from 'primeng/api';
-import { ButtonModule } from 'primeng/button';
-import { RadioButtonModule } from 'primeng/radiobutton';
-import { TableModule } from 'primeng/table';
 import {
   BackupFileInfo,
   GrafiaDatabaseSnapshot,
@@ -12,14 +8,14 @@ import {
 } from '../../core/domain';
 import { BackupRepository } from '../../core/repositories';
 import { AppStateService } from '../../core/services/app-state.service';
-import { NotificationService } from '../../core/services/notification.service';
+import { ConfirmationService, NotificationService } from '../../core/services/notification.service';
 import { GrafiaIconComponent } from '../../shared/components/grafia-icon.component';
 import { validateDatabaseSnapshot } from '../../shared/utils/snapshot.utils';
 
 @Component({
   selector: 'app-backups',
   standalone: true,
-  imports: [DatePipe, FormsModule, ButtonModule, RadioButtonModule, TableModule, GrafiaIconComponent],
+  imports: [DatePipe, FormsModule, GrafiaIconComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="page-header">
@@ -30,8 +26,14 @@ import { validateDatabaseSnapshot } from '../../shared/utils/snapshot.utils';
         </p>
       </div>
       <div class="actions-row">
-        <p-button label="Crear copia local ahora" (onClick)="createBackup()" />
-        <p-button label="Exportar respaldo (.grafia.json)" severity="secondary" (onClick)="exportJson()" />
+        <button type="button" class="g-btn g-btn-primary" (click)="createBackup()">
+          <app-icon name="HardDriveDownload" [size]="16" />
+          <span>Crear copia local ahora</span>
+        </button>
+        <button type="button" class="g-btn g-btn-secondary" (click)="exportJson()">
+          <app-icon name="Download" [size]="16" />
+          <span>Exportar respaldo (.grafia.json)</span>
+        </button>
       </div>
     </section>
 
@@ -44,20 +46,22 @@ import { validateDatabaseSnapshot } from '../../shared/utils/snapshot.utils';
 
         <div class="strategy-box">
           <label class="radio-opt">
-            <p-radiobutton name="strategy" value="merge" [(ngModel)]="strategy" />
+            <input type="radio" name="strategy" value="merge" [(ngModel)]="strategy" />
             <span><strong>Combinar (seguro):</strong> agrega o actualiza por ID sin borrar registros existentes.</span>
           </label>
           <label class="radio-opt">
-            <p-radiobutton name="strategy" value="replace" [(ngModel)]="strategy" />
+            <input type="radio" name="strategy" value="replace" [(ngModel)]="strategy" />
             <span><strong>Reemplazar todo (destructivo):</strong> sustituye toda la base de datos actual.</span>
           </label>
         </div>
 
         <div class="import-actions">
           @if (appState.isDesktop) {
-            <p-button label="Seleccionar archivo con diálogo nativo" (onClick)="importViaDesktopDialog()" />
+            <button type="button" class="g-btn g-btn-primary" (click)="importViaDesktopDialog()">
+              Seleccionar archivo con diálogo nativo
+            </button>
           } @else {
-            <label class="file-btn">
+            <label class="g-btn g-btn-primary" style="cursor: pointer">
               <app-icon name="Upload" [size]="16" />
               <span>Seleccionar respaldo JSON</span>
               <input type="file" accept=".json" hidden (change)="onFileSelected($event)" />
@@ -75,11 +79,9 @@ import { validateDatabaseSnapshot } from '../../shared/utils/snapshot.utils';
               <li>Concursos: <strong>{{ snap.contests.length }}</strong></li>
               <li>Resultados: <strong>{{ snap.results.length }}</strong></li>
             </ul>
-            <p-button
-              label="Confirmar restauración"
-              severity="warn"
-              (onClick)="confirmApplyPreview()"
-            />
+            <button type="button" class="g-btn g-btn-warn" (click)="confirmApplyPreview()">
+              Confirmar restauración
+            </button>
           </div>
         }
       </div>
@@ -90,36 +92,40 @@ import { validateDatabaseSnapshot } from '../../shared/utils/snapshot.utils';
           {{ appState.isDesktop ? 'Almacenadas atómicamente en la carpeta de datos de Electron.' : 'Historial rápido en almacenamiento local del navegador.' }}
         </p>
 
-        <p-table [value]="backups()" styleClass="p-datatable-sm">
-          <ng-template #header>
-            <tr>
-              <th>Archivo</th>
-              <th>Fecha</th>
-              <th>Tamaño</th>
-              <th></th>
-            </tr>
-          </ng-template>
-          <ng-template #body let-bk>
-            <tr>
-              <td>{{ bk.fileName }}</td>
-              <td>{{ bk.createdAt | date: 'dd/MM/yyyy HH:mm' }}</td>
-              <td>{{ (bk.sizeBytes / 1024).toFixed(1) }} KB</td>
-              <td>
-                <p-button
-                  label="Restaurar"
-                  size="small"
-                  severity="secondary"
-                  (onClick)="confirmRestoreLocal(bk)"
-                />
-              </td>
-            </tr>
-          </ng-template>
-          <ng-template #emptymessage>
-            <tr>
-              <td colspan="4" class="empty-msg">Aún no hay copias de seguridad locales generadas.</td>
-            </tr>
-          </ng-template>
-        </p-table>
+        <div class="g-table-wrap">
+          <table class="g-table">
+            <thead>
+              <tr>
+                <th>Archivo</th>
+                <th>Fecha</th>
+                <th>Tamaño</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (bk of backups(); track bk.filePath) {
+                <tr>
+                  <td>{{ bk.fileName }}</td>
+                  <td>{{ bk.createdAt | date: 'dd/MM/yyyy HH:mm' }}</td>
+                  <td>{{ (bk.sizeBytes / 1024).toFixed(1) }} KB</td>
+                  <td>
+                    <button
+                      type="button"
+                      class="g-btn g-btn-secondary g-btn-sm"
+                      (click)="confirmRestoreLocal(bk)"
+                    >
+                      Restaurar
+                    </button>
+                  </td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td colspan="4" class="empty-msg">Aún no hay copias de seguridad locales generadas.</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
       </div>
     </div>
   `,
@@ -152,17 +158,6 @@ import { validateDatabaseSnapshot } from '../../shared/utils/snapshot.utils';
       align-items: center;
       gap: 0.5rem;
       font-size: 0.88rem;
-      cursor: pointer;
-    }
-    .file-btn {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.5rem;
-      padding: 0.62rem 1.05rem;
-      border-radius: 10px;
-      background: var(--grafia-primary);
-      color: #ffffff;
-      font-weight: 700;
       cursor: pointer;
     }
     .preview-card {
@@ -280,7 +275,7 @@ export class BackupsComponent {
         : 'Se importarán los registros del respaldo combinándolos con los actuales. ¿Continuar?',
       acceptLabel: 'Aplicar restauración',
       rejectLabel: 'Cancelar',
-      acceptButtonStyleClass: destructive ? 'p-button-danger' : 'p-button-warning',
+      danger: destructive,
       accept: async () => {
         const summary = await this.backupRepo.importSnapshot(snap, this.strategy);
         await this.appState.refreshInstitutions();
@@ -299,7 +294,7 @@ export class BackupsComponent {
       message: `Se restaurará "${bk.fileName}" con estrategia "${this.strategy === 'replace' ? 'Reemplazar todo' : 'Combinar'}". ¿Continuar?`,
       acceptLabel: 'Restaurar',
       rejectLabel: 'Cancelar',
-      acceptButtonStyleClass: 'p-button-warning',
+      danger: this.strategy === 'replace',
       accept: async () => {
         const summary = await this.backupRepo.restoreLocalBackup(bk.filePath, this.strategy);
         await this.appState.refreshInstitutions();

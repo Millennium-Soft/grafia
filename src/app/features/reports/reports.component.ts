@@ -1,9 +1,6 @@
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { ButtonModule } from 'primeng/button';
-import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { ContestResult } from '../../core/domain';
 import { ResultsRepository } from '../../core/repositories';
 import { AppStateService } from '../../core/services/app-state.service';
@@ -18,9 +15,6 @@ import { GrafiaIconComponent } from '../../shared/components/grafia-icon.compone
   imports: [
     DatePipe,
     FormsModule,
-    ButtonModule,
-    SelectModule,
-    TableModule,
     ChartCanvasComponent,
     GrafiaIconComponent,
   ],
@@ -35,34 +29,44 @@ import { GrafiaIconComponent } from '../../shared/components/grafia-icon.compone
         </p>
       </div>
       <div class="actions-row">
-        <p-button label="Exportar PDF" severity="danger" (onClick)="exportPdf()" [disabled]="filteredResults().length === 0" />
-        <p-button label="Exportar Excel" severity="success" (onClick)="exportExcel()" [disabled]="filteredResults().length === 0" />
-        <p-button label="Exportar CSV" severity="secondary" (onClick)="exportCsv()" [disabled]="filteredResults().length === 0" />
+        <button type="button" class="g-btn g-btn-danger" (click)="exportPdf()" [disabled]="filteredResults().length === 0">
+          Exportar PDF
+        </button>
+        <button type="button" class="g-btn g-btn-success" (click)="exportExcel()" [disabled]="filteredResults().length === 0">
+          Exportar Excel
+        </button>
+        <button type="button" class="g-btn g-btn-secondary" (click)="exportCsv()" [disabled]="filteredResults().length === 0">
+          Exportar CSV
+        </button>
       </div>
     </section>
 
     <div class="card-panel filter-bar">
       <div class="field-group">
         <label for="fContest">Filtrar por concurso</label>
-        <p-select
-          inputId="fContest"
-          [options]="contestOptions()"
-          optionLabel="label"
-          optionValue="value"
+        <select
+          id="fContest"
+          class="g-select"
           [ngModel]="selectedContestId()"
           (ngModelChange)="selectedContestId.set($event)"
-        />
+        >
+          @for (opt of contestOptions(); track opt.value) {
+            <option [value]="opt.value">{{ opt.label }}</option>
+          }
+        </select>
       </div>
       <div class="field-group">
         <label for="fCat">Filtrar por categoría</label>
-        <p-select
-          inputId="fCat"
-          [options]="categoryOptions()"
-          optionLabel="label"
-          optionValue="value"
+        <select
+          id="fCat"
+          class="g-select"
           [ngModel]="selectedCategory()"
           (ngModelChange)="selectedCategory.set($event)"
-        />
+        >
+          @for (opt of categoryOptions(); track opt.value) {
+            <option [value]="opt.value">{{ opt.label }}</option>
+          }
+        </select>
       </div>
     </div>
 
@@ -110,95 +114,104 @@ import { GrafiaIconComponent } from '../../shared/components/grafia-icon.compone
 
     <div class="card-panel" style="margin-top: 1.25rem">
       <h2>Concursos realizados y ganadores</h2>
-      <p-table [value]="contestSummary()" styleClass="p-datatable-sm">
-        <ng-template #header>
-          <tr>
-            <th>Concurso</th>
-            <th>Categoría</th>
-            <th>Fecha</th>
-            <th>Modalidad</th>
-            <th>Aciertos / Errores</th>
-            <th>Ganador(es)</th>
-          </tr>
-        </ng-template>
-        <ng-template #body let-row>
-          <tr>
-            <td><strong>{{ row.contestName }}</strong></td>
-            <td>{{ row.category }}</td>
-            <td>{{ row.date | date: 'dd/MM/yyyy HH:mm' }}</td>
-            <td>{{ row.engineLabel }}</td>
-            <td>{{ row.correct }} / {{ row.incorrect }}</td>
-            <td><strong>{{ row.winnersLabel }}</strong></td>
-          </tr>
-        </ng-template>
-        <ng-template #emptymessage>
-          <tr>
-            <td colspan="6" class="empty-msg">No existen resultados guardados para los filtros seleccionados.</td>
-          </tr>
-        </ng-template>
-      </p-table>
+      <div class="g-table-wrap">
+        <table class="g-table">
+          <thead>
+            <tr>
+              <th>Concurso</th>
+              <th>Categoría</th>
+              <th>Fecha</th>
+              <th>Modalidad</th>
+              <th>Aciertos / Errores</th>
+              <th>Ganador(es)</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (row of contestSummary(); track row.contestName + row.date) {
+              <tr>
+                <td><strong>{{ row.contestName }}</strong></td>
+                <td>{{ row.category }}</td>
+                <td>{{ row.date | date: 'dd/MM/yyyy HH:mm' }}</td>
+                <td>{{ row.engineLabel }}</td>
+                <td>{{ row.correct }} / {{ row.incorrect }}</td>
+                <td><strong>{{ row.winnersLabel }}</strong></td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="6" class="empty-msg">No existen resultados guardados para los filtros seleccionados.</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
     </div>
 
     <div class="charts-grid">
       <div class="card-panel">
         <h2>Rendimiento por participante</h2>
-        <p-table [value]="participantPerformance()" styleClass="p-datatable-sm">
-          <ng-template #header>
-            <tr>
-              <th>Participante</th>
-              <th>Puntos</th>
-              <th>Aciertos</th>
-              <th>Errores</th>
-              <th>Precisión</th>
-            </tr>
-          </ng-template>
-          <ng-template #body let-p>
-            <tr>
-              <td>
-                <strong>{{ p.name }}</strong>
-                <div class="sub">{{ p.group }}</div>
-              </td>
-              <td><strong>{{ p.points }}</strong></td>
-              <td>{{ p.correct }}</td>
-              <td>{{ p.incorrect }}</td>
-              <td>{{ p.accuracy }}%</td>
-            </tr>
-          </ng-template>
-          <ng-template #emptymessage>
-            <tr>
-              <td colspan="5" class="empty-msg">Sin participaciones registradas.</td>
-            </tr>
-          </ng-template>
-        </p-table>
+        <div class="g-table-wrap">
+          <table class="g-table">
+            <thead>
+              <tr>
+                <th>Participante</th>
+                <th>Puntos</th>
+                <th>Aciertos</th>
+                <th>Errores</th>
+                <th>Precisión</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (p of participantPerformance(); track p.name + p.group) {
+                <tr>
+                  <td>
+                    <strong>{{ p.name }}</strong>
+                    <div class="sub">{{ p.group }}</div>
+                  </td>
+                  <td><strong>{{ p.points }}</strong></td>
+                  <td>{{ p.correct }}</td>
+                  <td>{{ p.incorrect }}</td>
+                  <td>{{ p.accuracy }}%</td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td colspan="5" class="empty-msg">Sin participaciones registradas.</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
       </div>
 
       <div class="card-panel">
         <h2>Palabras difíciles</h2>
-        <p-table [value]="difficultWords()" styleClass="p-datatable-sm">
-          <ng-template #header>
-            <tr>
-              <th>Palabra</th>
-              <th>Categoría</th>
-              <th>Intentos</th>
-              <th>Errores</th>
-              <th>Tasa error</th>
-            </tr>
-          </ng-template>
-          <ng-template #body let-w>
-            <tr>
-              <td><strong>{{ w.word }}</strong></td>
-              <td>{{ w.category }}</td>
-              <td>{{ w.attempts }}</td>
-              <td>{{ w.errors }}</td>
-              <td>{{ w.errorRate }}%</td>
-            </tr>
-          </ng-template>
-          <ng-template #emptymessage>
-            <tr>
-              <td colspan="5" class="empty-msg">Aún no hay errores registrados en palabras.</td>
-            </tr>
-          </ng-template>
-        </p-table>
+        <div class="g-table-wrap">
+          <table class="g-table">
+            <thead>
+              <tr>
+                <th>Palabra</th>
+                <th>Categoría</th>
+                <th>Intentos</th>
+                <th>Errores</th>
+                <th>Tasa error</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (w of difficultWords(); track w.word + w.category) {
+                <tr>
+                  <td><strong>{{ w.word }}</strong></td>
+                  <td>{{ w.category }}</td>
+                  <td>{{ w.attempts }}</td>
+                  <td>{{ w.errors }}</td>
+                  <td>{{ w.errorRate }}%</td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td colspan="5" class="empty-msg">Aún no hay errores registrados en palabras.</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
       </div>
     </div>
   `,

@@ -1,13 +1,6 @@
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { ConfirmationService } from 'primeng/api';
-import { ButtonModule } from 'primeng/button';
-import { DialogModule } from 'primeng/dialog';
-import { InputTextModule } from 'primeng/inputtext';
-import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
-import { TagModule } from 'primeng/tag';
 import {
   ContestResult,
   CreateParticipantInput,
@@ -17,25 +10,15 @@ import {
 } from '../../core/domain';
 import { ParticipantRepository, ResultsRepository } from '../../core/repositories';
 import { AppStateService } from '../../core/services/app-state.service';
-import { NotificationService } from '../../core/services/notification.service';
+import { ConfirmationService, NotificationService } from '../../core/services/notification.service';
 import { GrafiaIconComponent } from '../../shared/components/grafia-icon.component';
+import { GrafiaModalComponent } from '../../shared/ui/grafia-modal.component';
 import { parseCsv } from '../../shared/utils/csv.utils';
 
 @Component({
   selector: 'app-participants',
   standalone: true,
-  imports: [
-    DatePipe,
-    FormsModule,
-    ReactiveFormsModule,
-    ButtonModule,
-    DialogModule,
-    InputTextModule,
-    SelectModule,
-    TableModule,
-    TagModule,
-    GrafiaIconComponent,
-  ],
+  imports: [DatePipe, FormsModule, ReactiveFormsModule, GrafiaIconComponent, GrafiaModalComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="page-header">
@@ -46,12 +29,15 @@ import { parseCsv } from '../../shared/utils/csv.utils';
         </p>
       </div>
       <div class="actions-row">
-        <label class="file-btn">
+        <label class="g-btn g-btn-secondary" style="cursor: pointer">
           <app-icon name="Upload" [size]="16" />
           <span>Importar CSV</span>
           <input type="file" accept=".csv" hidden (change)="onImportCsv($event)" />
         </label>
-        <p-button label="Nuevo participante" icon="pi pi-plus" (onClick)="openCreate()" />
+        <button type="button" class="g-btn g-btn-primary" (click)="openCreate()">
+          <app-icon name="Plus" [size]="16" />
+          <span>Nuevo participante</span>
+        </button>
       </div>
     </section>
 
@@ -59,122 +45,142 @@ import { parseCsv } from '../../shared/utils/csv.utils';
       <div class="search-row">
         <app-icon name="Search" [size]="16" />
         <input
-          pInputText
+          class="search-input"
           [ngModel]="search()"
-          (ngModelChange)="search.set($event)"
+          (ngModelChange)="onSearch($event)"
           placeholder="Buscar por nombre, curso/grupo o categoría..."
         />
       </div>
 
-      <p-table [value]="filtered()" [paginator]="true" [rows]="15" styleClass="p-datatable-sm">
-        <ng-template #header>
-          <tr>
-            <th>Participante</th>
-            <th>Documento</th>
-            <th>Curso / Grupo</th>
-            <th>Categoría</th>
-            <th>Estado</th>
-            <th>Acciones</th>
-          </tr>
-        </ng-template>
-        <ng-template #body let-part>
-          <tr>
-            <td>
-              <div class="person-cell">
-                @if (part.photoUrl) {
-                  <img [src]="part.photoUrl" [alt]="part.firstName" class="avatar-img" />
-                } @else {
-                  <span class="avatar-fallback">{{ part.firstName.slice(0, 1) }}{{ part.lastName.slice(0, 1) }}</span>
-                }
-                <strong>{{ part.firstName }} {{ part.lastName }}</strong>
-              </div>
-            </td>
-            <td>{{ part.documentNumber || '—' }}</td>
-            <td>{{ part.groupOrGrade }}</td>
-            <td>{{ part.category }} ({{ part.educationLevel }})</td>
-            <td>
-              <p-tag
-                [value]="part.status === 'active' ? 'Activo' : 'Inactivo'"
-                [severity]="part.status === 'active' ? 'success' : 'secondary'"
-              />
-            </td>
-            <td>
-              <div class="row-actions">
-                <button type="button" class="mini-btn" title="Ver historial" (click)="openHistory(part)">
-                  <app-icon name="BarChart3" [size]="15" />
-                </button>
-                <button type="button" class="mini-btn" title="Editar" (click)="openEdit(part)">
-                  <app-icon name="Pencil" [size]="15" />
-                </button>
-                <button type="button" class="mini-btn danger" title="Eliminar" (click)="confirmDelete(part)">
-                  <app-icon name="Trash2" [size]="15" />
-                </button>
-              </div>
-            </td>
-          </tr>
-        </ng-template>
-        <ng-template #emptymessage>
-          <tr>
-            <td colspan="6" class="empty-msg">No hay participantes registrados aún.</td>
-          </tr>
-        </ng-template>
-      </p-table>
+      <div class="g-table-wrap">
+        <table class="g-table">
+          <thead>
+            <tr>
+              <th>Participante</th>
+              <th>Documento</th>
+              <th>Curso / Grupo</th>
+              <th>Categoría</th>
+              <th>Estado</th>
+              <th>Acciones</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (part of paged(); track part.id) {
+              <tr>
+                <td>
+                  <div class="person-cell">
+                    @if (part.photoUrl) {
+                      <img [src]="part.photoUrl" [alt]="part.firstName" class="avatar-img" />
+                    } @else {
+                      <span class="avatar-fallback">{{ part.firstName.slice(0, 1) }}{{ part.lastName.slice(0, 1) }}</span>
+                    }
+                    <strong>{{ part.firstName }} {{ part.lastName }}</strong>
+                  </div>
+                </td>
+                <td>{{ part.documentNumber || '—' }}</td>
+                <td>{{ part.groupOrGrade }}</td>
+                <td>{{ part.category }} ({{ part.educationLevel }})</td>
+                <td>
+                  <span class="badge-pill" [class]="part.status === 'active' ? 'badge-success' : 'badge-neutral'">
+                    {{ part.status === 'active' ? 'Activo' : 'Inactivo' }}
+                  </span>
+                </td>
+                <td>
+                  <div class="row-actions">
+                    <button type="button" class="mini-btn" title="Ver historial" (click)="openHistory(part)">
+                      <app-icon name="BarChart3" [size]="15" />
+                    </button>
+                    <button type="button" class="mini-btn" title="Editar" (click)="openEdit(part)">
+                      <app-icon name="Pencil" [size]="15" />
+                    </button>
+                    <button type="button" class="mini-btn danger" title="Eliminar" (click)="confirmDelete(part)">
+                      <app-icon name="Trash2" [size]="15" />
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="6" class="empty-msg">No hay participantes registrados aún.</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+
+      <div class="g-pagination">
+        <span>Mostrando {{ paged().length }} de {{ filtered().length }} participantes</span>
+        <div class="actions-row">
+          <button
+            type="button"
+            class="g-btn g-btn-secondary g-btn-sm"
+            [disabled]="pageIndex() === 0"
+            (click)="pageIndex.set(pageIndex() - 1)"
+          >
+            Anterior
+          </button>
+          <span>Página {{ pageIndex() + 1 }} / {{ totalPages() }}</span>
+          <button
+            type="button"
+            class="g-btn g-btn-secondary g-btn-sm"
+            [disabled]="pageIndex() + 1 >= totalPages()"
+            (click)="pageIndex.set(pageIndex() + 1)"
+          >
+            Siguiente
+          </button>
+        </div>
+      </div>
     </div>
 
-    <p-dialog
+    <app-modal
       [visible]="dialogOpen()"
       (visibleChange)="dialogOpen.set($event)"
-      [modal]="true"
       [header]="editingId() ? 'Editar participante' : 'Nuevo participante'"
-      [style]="{ width: 'min(620px, 95vw)' }"
+      width="min(620px, 95vw)"
     >
       <form [formGroup]="form" (ngSubmit)="save()" class="modal-form">
         <div class="form-grid">
           <div class="field-group">
             <label for="pFirst">Nombres *</label>
-            <input id="pFirst" pInputText formControlName="firstName" />
+            <input id="pFirst" class="g-input" formControlName="firstName" />
           </div>
           <div class="field-group">
             <label for="pLast">Apellidos *</label>
-            <input id="pLast" pInputText formControlName="lastName" />
+            <input id="pLast" class="g-input" formControlName="lastName" />
           </div>
         </div>
 
         <div class="form-grid">
           <div class="field-group">
             <label for="pDoc">Documento (opcional)</label>
-            <input id="pDoc" pInputText formControlName="documentNumber" />
+            <input id="pDoc" class="g-input" formControlName="documentNumber" />
           </div>
           <div class="field-group">
             <label for="pGroup">Curso o grupo *</label>
-            <input id="pGroup" pInputText formControlName="groupOrGrade" placeholder="Ej. 8°A / Semestre IV" />
+            <input id="pGroup" class="g-input" formControlName="groupOrGrade" placeholder="Ej. 8°A / Semestre IV" />
           </div>
         </div>
 
         <div class="form-grid">
           <div class="field-group">
             <label for="pCat">Categoría *</label>
-            <input id="pCat" pInputText formControlName="category" />
+            <input id="pCat" class="g-input" formControlName="category" />
           </div>
           <div class="field-group">
             <label for="pLevel">Nivel / Perfil</label>
-            <p-select
-              inputId="pLevel"
-              [options]="levelOptions"
-              optionLabel="label"
-              optionValue="value"
-              formControlName="educationLevel"
-            />
+            <select id="pLevel" class="g-select" formControlName="educationLevel">
+              @for (opt of levelOptions; track opt.value) {
+                <option [value]="opt.value">{{ opt.label }}</option>
+              }
+            </select>
           </div>
           <div class="field-group">
             <label for="pStat">Estado</label>
-            <p-select
-              inputId="pStat"
-              [options]="statusOptions"
-              optionLabel="label"
-              optionValue="value"
-              formControlName="status"
-            />
+            <select id="pStat" class="g-select" formControlName="status">
+              @for (opt of statusOptions; track opt.value) {
+                <option [value]="opt.value">{{ opt.label }}</option>
+              }
+            </select>
           </div>
         </div>
 
@@ -184,73 +190,67 @@ import { parseCsv } from '../../shared/utils/csv.utils';
         </div>
 
         <div class="modal-footer">
-          <p-button label="Cancelar" severity="secondary" type="button" (onClick)="dialogOpen.set(false)" />
-          <p-button label="Guardar" type="submit" [loading]="saving()" />
+          <button type="button" class="g-btn g-btn-secondary" (click)="dialogOpen.set(false)">Cancelar</button>
+          <button type="submit" class="g-btn g-btn-primary" [disabled]="saving()">
+            {{ saving() ? 'Guardando...' : 'Guardar' }}
+          </button>
         </div>
       </form>
-    </p-dialog>
+    </app-modal>
 
-    <p-dialog
+    <app-modal
       [visible]="historyOpen()"
       (visibleChange)="historyOpen.set($event)"
-      [modal]="true"
       [header]="'Historial de ' + (historyTarget()?.firstName ?? '') + ' ' + (historyTarget()?.lastName ?? '')"
-      [style]="{ width: 'min(640px, 95vw)' }"
+      width="min(640px, 95vw)"
     >
-      <p-table [value]="historyEntries()" styleClass="p-datatable-sm">
-        <ng-template #header>
-          <tr>
-            <th>Concurso</th>
-            <th>Fecha</th>
-            <th>Puesto</th>
-            <th>Puntos</th>
-            <th>Aciertos / Errores</th>
-          </tr>
-        </ng-template>
-        <ng-template #body let-row>
-          <tr>
-            <td>{{ row.contestName }}</td>
-            <td>{{ row.date | date: 'dd/MM/yyyy' }}</td>
-            <td>#{{ row.rank }}</td>
-            <td><strong>{{ row.totalPoints }}</strong></td>
-            <td>{{ row.correctCount }} / {{ row.incorrectCount }}</td>
-          </tr>
-        </ng-template>
-        <ng-template #emptymessage>
-          <tr>
-            <td colspan="5" class="empty-msg">Este participante aún no tiene resultados registrados.</td>
-          </tr>
-        </ng-template>
-      </p-table>
-    </p-dialog>
+      <div class="g-table-wrap">
+        <table class="g-table">
+          <thead>
+            <tr>
+              <th>Concurso</th>
+              <th>Fecha</th>
+              <th>Puesto</th>
+              <th>Puntos</th>
+              <th>Aciertos / Errores</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (row of historyEntries(); track row.contestName + row.date) {
+              <tr>
+                <td>{{ row.contestName }}</td>
+                <td>{{ row.date | date: 'dd/MM/yyyy' }}</td>
+                <td>#{{ row.rank }}</td>
+                <td><strong>{{ row.totalPoints }}</strong></td>
+                <td>{{ row.correctCount }} / {{ row.incorrectCount }}</td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="5" class="empty-msg">Este participante aún no tiene resultados registrados.</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </app-modal>
   `,
   styles: `
-    .file-btn {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.45rem;
-      padding: 0.58rem 0.95rem;
-      border-radius: 8px;
-      border: 1px solid var(--grafia-border);
-      background: #ffffff;
-      font-weight: 600;
-      font-size: 0.9rem;
-      cursor: pointer;
-    }
     .search-row {
       display: flex;
       align-items: center;
       gap: 0.5rem;
       border: 1px solid var(--grafia-border);
-      border-radius: 8px;
+      border-radius: 9px;
       padding: 0 0.75rem;
       margin-bottom: 1rem;
       max-width: 440px;
     }
-    .search-row input {
+    .search-input {
       border: none;
-      box-shadow: none;
+      outline: none;
       width: 100%;
+      padding: 0.54rem 0;
+      font-size: 0.9rem;
     }
     .person-cell {
       display: flex;
@@ -273,10 +273,7 @@ import { parseCsv } from '../../shared/utils/csv.utils';
       display: grid;
       place-items: center;
     }
-    .row-actions {
-      display: flex;
-      gap: 0.35rem;
-    }
+    .row-actions { display: flex; gap: 0.35rem; }
     .mini-btn {
       width: 30px;
       height: 30px;
@@ -317,6 +314,8 @@ export class ParticipantsComponent {
   readonly participants = signal<Participant[]>([]);
   readonly results = signal<ContestResult[]>([]);
   readonly search = signal('');
+  readonly pageIndex = signal(0);
+  readonly pageSize = 15;
   readonly dialogOpen = signal(false);
   readonly editingId = signal<string | null>(null);
   readonly saving = signal(false);
@@ -343,6 +342,15 @@ export class ParticipantsComponent {
         .toLowerCase()
         .includes(q),
     );
+  });
+
+  readonly totalPages = computed(() =>
+    Math.max(1, Math.ceil(this.filtered().length / this.pageSize)),
+  );
+
+  readonly paged = computed(() => {
+    const start = this.pageIndex() * this.pageSize;
+    return this.filtered().slice(start, start + this.pageSize);
   });
 
   readonly historyEntries = computed(() => {
@@ -390,6 +398,11 @@ export class ParticipantsComponent {
         void this.loadAll(instId);
       }
     });
+  }
+
+  onSearch(val: string): void {
+    this.search.set(val);
+    this.pageIndex.set(0);
   }
 
   private async loadAll(institutionId: string): Promise<void> {
@@ -496,7 +509,7 @@ export class ParticipantsComponent {
       message: `¿Seguro que deseas eliminar a "${p.firstName} ${p.lastName}"?`,
       acceptLabel: 'Eliminar',
       rejectLabel: 'Cancelar',
-      acceptButtonStyleClass: 'p-button-danger',
+      danger: true,
       accept: async () => {
         await this.participantRepo.remove(p.id);
         const instId = this.appState.activeInstitution()?.id;

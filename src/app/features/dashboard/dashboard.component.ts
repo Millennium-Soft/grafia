@@ -1,9 +1,6 @@
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { SkeletonModule } from 'primeng/skeleton';
-import { TableModule } from 'primeng/table';
-import { TagModule } from 'primeng/tag';
 import { Contest, ContestResult, Participant, WordEntry } from '../../core/domain';
 import {
   ContestRepository,
@@ -21,9 +18,6 @@ import { GrafiaIconComponent } from '../../shared/components/grafia-icon.compone
   imports: [
     RouterLink,
     DatePipe,
-    SkeletonModule,
-    TableModule,
-    TagModule,
     ChartCanvasComponent,
     GrafiaIconComponent,
   ],
@@ -53,7 +47,7 @@ import { GrafiaIconComponent } from '../../shared/components/grafia-icon.compone
       <div class="kpi-grid">
         @for (item of [1, 2, 3, 4]; track item) {
           <div class="kpi-card">
-            <p-skeleton width="100%" height="64px" />
+            <div class="g-skeleton"></div>
           </div>
         }
       </div>
@@ -109,41 +103,46 @@ import { GrafiaIconComponent } from '../../shared/components/grafia-icon.compone
             <a routerLink="/admin/contests" class="text-link">Ver todos</a>
           </div>
 
-          <p-table [value]="recentContests()" [rows]="5" styleClass="p-datatable-sm">
-            <ng-template #header>
-              <tr>
-                <th>Nombre</th>
-                <th>Modalidad</th>
-                <th>Fecha</th>
-                <th>Estado</th>
-                <th></th>
-              </tr>
-            </ng-template>
-            <ng-template #body let-contest>
-              <tr>
-                <td>
-                  <strong>{{ contest.name }}</strong>
-                  <div class="sub-text">{{ contest.category }}</div>
-                </td>
-                <td>{{ contest.engineType === 'classic' ? 'Clásico' : 'Competitivo' }}</td>
-                <td>{{ contest.scheduledDate | date: 'dd/MM/yyyy' }}</td>
-                <td>
-                  <p-tag [value]="statusLabel(contest.status)" [severity]="statusSeverity(contest.status)" />
-                </td>
-                <td class="text-right">
-                  <a [routerLink]="['/contest', contest.id]" class="run-pill" title="Abrir escenario">
-                    <app-icon name="Play" [size]="14" />
-                    <span>Abrir</span>
-                  </a>
-                </td>
-              </tr>
-            </ng-template>
-            <ng-template #emptymessage>
-              <tr>
-                <td colspan="5" class="empty-cell">No hay concursos registrados aún en esta institución.</td>
-              </tr>
-            </ng-template>
-          </p-table>
+          <div class="g-table-wrap">
+            <table class="g-table">
+              <thead>
+                <tr>
+                  <th>Nombre</th>
+                  <th>Modalidad</th>
+                  <th>Fecha</th>
+                  <th>Estado</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (contest of recentContests(); track contest.id) {
+                  <tr>
+                    <td>
+                      <strong>{{ contest.name }}</strong>
+                      <div class="sub-text">{{ contest.category }}</div>
+                    </td>
+                    <td>{{ contest.engineType === 'classic' ? 'Clásico' : 'Competitivo' }}</td>
+                    <td>{{ contest.scheduledDate | date: 'dd/MM/yyyy' }}</td>
+                    <td>
+                      <span class="badge-pill" [class]="statusBadgeClass(contest.status)">
+                        {{ statusLabel(contest.status) }}
+                      </span>
+                    </td>
+                    <td style="text-align: right">
+                      <a [routerLink]="['/contest', contest.id]" class="run-pill" title="Abrir escenario">
+                        <app-icon name="Play" [size]="14" />
+                        <span>Abrir</span>
+                      </a>
+                    </td>
+                  </tr>
+                } @empty {
+                  <tr>
+                    <td colspan="5" class="empty-cell">No hay concursos registrados aún en esta institución.</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
         </div>
 
         <div class="card-panel">
@@ -432,13 +431,13 @@ export class DashboardComponent {
     return map[status];
   }
 
-  statusSeverity(status: Contest['status']): 'secondary' | 'info' | 'warn' | 'success' | 'danger' {
-    const map: Record<Contest['status'], 'secondary' | 'info' | 'warn' | 'success' | 'danger'> = {
-      draft: 'secondary',
-      scheduled: 'info',
-      in_progress: 'warn',
-      finished: 'success',
-      cancelled: 'danger',
+  statusBadgeClass(status: Contest['status']): string {
+    const map: Record<Contest['status'], string> = {
+      draft: 'badge-neutral',
+      scheduled: 'badge-info',
+      in_progress: 'badge-warn',
+      finished: 'badge-success',
+      cancelled: 'badge-danger',
     };
     return map[status];
   }

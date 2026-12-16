@@ -6,7 +6,7 @@
 
 ## Arquitectura y Stack
 
-- **Frontend:** Angular 22 (Standalone, Signals, Reactive Forms, Angular Router con lazy loading), SCSS, PrimeNG 22 (Aura), Lucide Icons y Chart.js.
+- **Frontend:** Angular 22 (Standalone, Signals, Reactive Forms, Angular Router con lazy loading), SCSS con sistema de componentes UI propios (100% libres/MIT), Lucide Icons y Chart.js.
 - **Patrón de persistencia desacoplado:**
   - Contratos abstractos en `src/app/core/repositories/` (`InstitutionRepository`, `WordRepository`, `ParticipantRepository`, `ContestRepository`, `ResultsRepository`, `SettingsRepository`, `BackupRepository`).
   - Adaptador **Web (Firebase)** en `src/app/infrastructure/firebase/` (Firestore + Auth + `firebase/firestore.rules`).

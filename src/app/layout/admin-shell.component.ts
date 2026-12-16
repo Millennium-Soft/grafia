@@ -1,7 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
-import { SelectModule } from 'primeng/select';
 import { AppStateService } from '../core/services/app-state.service';
 import { AudioService } from '../core/services/audio.service';
 import { AppAuthService } from '../infrastructure/firebase/firebase-auth.service';
@@ -22,7 +21,6 @@ interface NavItem {
     RouterLink,
     RouterLinkActive,
     FormsModule,
-    SelectModule,
     GrafiaIconComponent,
     GrafiaLogoComponent,
   ],
@@ -95,15 +93,16 @@ interface NavItem {
 
             <div class="inst-switcher">
               <app-icon name="Building2" [size]="17" />
-              <p-select
-                [options]="appState.institutions()"
-                optionLabel="name"
-                optionValue="id"
-                [ngModel]="appState.activeInstitution()?.id"
+              <select
+                class="g-select inst-select"
+                [ngModel]="appState.activeInstitution()?.id ?? ''"
                 (ngModelChange)="onInstitutionChange($event)"
-                placeholder="Institución activa"
-                styleClass="inst-select"
-              />
+                aria-label="Institución activa"
+              >
+                @for (inst of appState.institutions(); track inst.id) {
+                  <option [value]="inst.id">{{ inst.name }}</option>
+                }
+              </select>
             </div>
           </div>
 
@@ -261,7 +260,7 @@ interface NavItem {
       gap: 0.5rem;
       color: var(--grafia-primary-dark);
     }
-    :host ::ng-deep .inst-select {
+    .inst-select {
       min-width: 220px;
     }
     .stage-cta {

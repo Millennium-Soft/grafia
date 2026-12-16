@@ -2,16 +2,6 @@ import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { ConfirmationService } from 'primeng/api';
-import { ButtonModule } from 'primeng/button';
-import { DialogModule } from 'primeng/dialog';
-import { InputNumberModule } from 'primeng/inputnumber';
-import { InputTextModule } from 'primeng/inputtext';
-import { MultiSelectModule } from 'primeng/multiselect';
-import { SelectModule } from 'primeng/select';
-import { TagModule } from 'primeng/tag';
-import { TextareaModule } from 'primeng/textarea';
-import { ToggleSwitchModule } from 'primeng/toggleswitch';
 import {
   Contest,
   ContestEngineType,
@@ -25,9 +15,11 @@ import {
 } from '../../core/domain';
 import { ContestRepository, ParticipantRepository, WordRepository } from '../../core/repositories';
 import { AppStateService } from '../../core/services/app-state.service';
-import { NotificationService } from '../../core/services/notification.service';
+import { ConfirmationService, NotificationService } from '../../core/services/notification.service';
 import { ThemeService } from '../../core/services/theme.service';
 import { GrafiaIconComponent } from '../../shared/components/grafia-icon.component';
+import { GrafiaModalComponent } from '../../shared/ui/grafia-modal.component';
+import { GrafiaMultiSelectComponent } from '../../shared/ui/grafia-multi-select.component';
 
 @Component({
   selector: 'app-contests',
@@ -36,16 +28,9 @@ import { GrafiaIconComponent } from '../../shared/components/grafia-icon.compone
     DatePipe,
     RouterLink,
     ReactiveFormsModule,
-    ButtonModule,
-    DialogModule,
-    InputTextModule,
-    InputNumberModule,
-    TextareaModule,
-    SelectModule,
-    MultiSelectModule,
-    TagModule,
-    ToggleSwitchModule,
     GrafiaIconComponent,
+    GrafiaModalComponent,
+    GrafiaMultiSelectComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -56,7 +41,10 @@ import { GrafiaIconComponent } from '../../shared/components/grafia-icon.compone
           Configura concursos independientes con su banco de palabras, participantes, reglas, modalidad y perfil visual.
         </p>
       </div>
-      <p-button label="Crear concurso" icon="pi pi-plus" (onClick)="openCreate()" />
+      <button type="button" class="g-btn g-btn-primary" (click)="openCreate()">
+        <app-icon name="Plus" [size]="16" />
+        <span>Crear concurso</span>
+      </button>
     </section>
 
     <div class="contests-grid">
@@ -70,7 +58,9 @@ import { GrafiaIconComponent } from '../../shared/components/grafia-icon.compone
               <h3>{{ contest.name }}</h3>
               <p class="meta">{{ contest.category }} · Perfil: {{ contest.visualProfile }} · {{ contest.scheduledDate | date: 'dd/MM/yyyy' }}</p>
             </div>
-            <p-tag [value]="statusLabel(contest.status)" [severity]="statusSeverity(contest.status)" />
+            <span class="badge-pill" [class]="statusBadgeClass(contest.status)">
+              {{ statusLabel(contest.status) }}
+            </span>
           </div>
 
           <p class="contest-desc">{{ contest.description || 'Sin descripción.' }}</p>
@@ -87,14 +77,12 @@ import { GrafiaIconComponent } from '../../shared/components/grafia-icon.compone
               <app-icon name="Play" [size]="15" />
               <span>Ejecutar</span>
             </a>
-            <p-button label="Editar" size="small" severity="secondary" (onClick)="openEdit(contest)" />
-            <p-button
-              label="Eliminar"
-              size="small"
-              severity="danger"
-              [text]="true"
-              (onClick)="confirmDelete(contest)"
-            />
+            <button type="button" class="g-btn g-btn-secondary g-btn-sm" (click)="openEdit(contest)">
+              Editar
+            </button>
+            <button type="button" class="g-btn g-btn-danger-ghost g-btn-sm" (click)="confirmDelete(contest)">
+              Eliminar
+            </button>
           </div>
         </article>
       } @empty {
@@ -104,24 +92,23 @@ import { GrafiaIconComponent } from '../../shared/components/grafia-icon.compone
       }
     </div>
 
-    <p-dialog
+    <app-modal
       [visible]="dialogOpen()"
       (visibleChange)="dialogOpen.set($event)"
-      [modal]="true"
       [header]="editingId() ? 'Editar concurso' : 'Nuevo concurso'"
-      [style]="{ width: 'min(860px, 96vw)' }"
+      width="min(860px, 96vw)"
     >
       <form [formGroup]="form" (ngSubmit)="save()" class="modal-form">
         <div class="form-grid">
           <div class="field-group">
             <label for="cName">Nombre del concurso *</label>
-            <input id="cName" pInputText formControlName="name" placeholder="Ej. Olimpiada Municipal de Ortografía" />
+            <input id="cName" class="g-input" formControlName="name" placeholder="Ej. Olimpiada Municipal de Ortografía" />
           </div>
           <div class="field-group">
             <label for="cCat">Categoría *</label>
             <input
               id="cCat"
-              pInputText
+              class="g-input"
               formControlName="category"
               (blur)="syncSuggestedProfile()"
               placeholder="Ej. Primaria, Bachillerato, Empresarial..."
@@ -129,84 +116,70 @@ import { GrafiaIconComponent } from '../../shared/components/grafia-icon.compone
           </div>
           <div class="field-group">
             <label for="cDate">Fecha programada</label>
-            <input id="cDate" type="date" pInputText formControlName="scheduledDate" />
+            <input id="cDate" type="date" class="g-input" formControlName="scheduledDate" />
           </div>
         </div>
 
         <div class="field-group">
           <label for="cDesc">Descripción</label>
-          <textarea id="cDesc" pTextarea rows="2" formControlName="description"></textarea>
+          <textarea id="cDesc" class="g-textarea" rows="2" formControlName="description"></textarea>
         </div>
 
         <div class="form-grid">
           <div class="field-group">
             <label for="cEngine">Motor de ejecución</label>
-            <p-select
-              inputId="cEngine"
-              [options]="engineOptions"
-              optionLabel="label"
-              optionValue="value"
-              formControlName="engineType"
-            />
+            <select id="cEngine" class="g-select" formControlName="engineType">
+              @for (opt of engineOptions; track opt.value) {
+                <option [value]="opt.value">{{ opt.label }}</option>
+              }
+            </select>
           </div>
           <div class="field-group">
             <label for="cMode">Modalidad</label>
-            <p-select
-              inputId="cMode"
-              [options]="modeOptions"
-              optionLabel="label"
-              optionValue="value"
-              formControlName="mode"
-            />
+            <select id="cMode" class="g-select" formControlName="mode">
+              @for (opt of modeOptions; track opt.value) {
+                <option [value]="opt.value">{{ opt.label }}</option>
+              }
+            </select>
           </div>
           <div class="field-group">
             <label for="cProfile">Perfil visual (auto-sugerido o manual)</label>
-            <p-select
-              inputId="cProfile"
-              [options]="profileOptions"
-              optionLabel="label"
-              optionValue="value"
-              formControlName="visualProfile"
-            />
+            <select id="cProfile" class="g-select" formControlName="visualProfile">
+              @for (opt of profileOptions; track opt.value) {
+                <option [value]="opt.value">{{ opt.label }}</option>
+              }
+            </select>
           </div>
           <div class="field-group">
             <label for="cStatus">Estado</label>
-            <p-select
-              inputId="cStatus"
-              [options]="statusOptions"
-              optionLabel="label"
-              optionValue="value"
-              formControlName="status"
-            />
+            <select id="cStatus" class="g-select" formControlName="status">
+              @for (opt of statusOptions; track opt.value) {
+                <option [value]="opt.value">{{ opt.label }}</option>
+              }
+            </select>
           </div>
         </div>
 
         <div class="form-grid">
           <div class="field-group">
-            <label for="cWords">Palabras incluidas ({{ activeWords().length }} activas disponibles)</label>
-            <p-multiselect
-              inputId="cWords"
-              [options]="activeWords()"
-              optionLabel="word"
+            <label>Palabras incluidas ({{ activeWords().length }} activas disponibles)</label>
+            <app-multi-select
+              [options]="wordMultiOptions()"
+              optionLabel="label"
               optionValue="id"
               formControlName="wordIds"
               placeholder="Selecciona palabras (vacío = todas las activas)"
-              [filter]="true"
-              display="chip"
             />
           </div>
 
           <div class="field-group">
-            <label for="cParts">Participantes inscritos ({{ activeParticipants().length }} disponibles)</label>
-            <p-multiselect
-              inputId="cParts"
+            <label>Participantes inscritos ({{ activeParticipants().length }} disponibles)</label>
+            <app-multi-select
               [options]="participantOptions()"
               optionLabel="label"
               optionValue="id"
               formControlName="participantIds"
               placeholder="Selecciona participantes"
-              [filter]="true"
-              display="chip"
             />
           </div>
         </div>
@@ -216,51 +189,51 @@ import { GrafiaIconComponent } from '../../shared/components/grafia-icon.compone
           <div class="form-grid">
             <div class="field-group">
               <label for="rQ">Número de preguntas</label>
-              <p-inputnumber inputId="rQ" formControlName="questionCount" [min]="1" [max]="500" />
+              <input id="rQ" type="number" class="g-input" formControlName="questionCount" min="1" max="500" />
             </div>
             <div class="field-group">
               <label for="rR">Rondas</label>
-              <p-inputnumber inputId="rR" formControlName="roundsCount" [min]="1" [max]="50" />
+              <input id="rR" type="number" class="g-input" formControlName="roundsCount" min="1" max="50" />
             </div>
             <div class="field-group">
               <label for="rT">Tiempo por palabra (seg)</label>
-              <p-inputnumber inputId="rT" formControlName="timePerWordSeconds" [min]="0" [max]="300" />
+              <input id="rT" type="number" class="g-input" formControlName="timePerWordSeconds" min="0" max="300" />
             </div>
             <div class="field-group">
               <label for="rPts">Puntos por acierto</label>
-              <p-inputnumber inputId="rPts" formControlName="pointsPerCorrect" [min]="1" [max]="1000" />
+              <input id="rPts" type="number" class="g-input" formControlName="pointsPerCorrect" min="1" max="1000" />
             </div>
             <div class="field-group">
               <label for="rPen">Penalización por error</label>
-              <p-inputnumber inputId="rPen" formControlName="penaltyPerWrong" [min]="0" [max]="500" />
+              <input id="rPen" type="number" class="g-input" formControlName="penaltyPerWrong" min="0" max="500" />
             </div>
             <div class="field-group">
               <label for="rDef">Visibilidad de definición</label>
-              <p-select
-                inputId="rDef"
-                [options]="defOptions"
-                optionLabel="label"
-                optionValue="value"
-                formControlName="definitionVisibility"
-              />
+              <select id="rDef" class="g-select" formControlName="definitionVisibility">
+                @for (opt of defOptions; track opt.value) {
+                  <option [value]="opt.value">{{ opt.label }}</option>
+                }
+              </select>
             </div>
           </div>
 
           <div class="switches-grid">
-            <label class="sw-item"><p-toggleswitch formControlName="showExpectedWordOnStage" /> Mostrar palabra en escenario</label>
-            <label class="sw-item"><p-toggleswitch formControlName="shuffleOrder" /> Orden aleatorio</label>
-            <label class="sw-item"><p-toggleswitch formControlName="allowWordRepeat" /> Permitir repetir palabras</label>
-            <label class="sw-item"><p-toggleswitch formControlName="enableSounds" /> Efectos de sonido</label>
-            <label class="sw-item"><p-toggleswitch formControlName="enableMusic" /> Música ambiental</label>
+            <label class="sw-item"><input type="checkbox" class="g-switch" formControlName="showExpectedWordOnStage" /> Mostrar palabra en escenario</label>
+            <label class="sw-item"><input type="checkbox" class="g-switch" formControlName="shuffleOrder" /> Orden aleatorio</label>
+            <label class="sw-item"><input type="checkbox" class="g-switch" formControlName="allowWordRepeat" /> Permitir repetir palabras</label>
+            <label class="sw-item"><input type="checkbox" class="g-switch" formControlName="enableSounds" /> Efectos de sonido</label>
+            <label class="sw-item"><input type="checkbox" class="g-switch" formControlName="enableMusic" /> Música ambiental</label>
           </div>
         </div>
 
         <div class="modal-footer">
-          <p-button label="Cancelar" severity="secondary" type="button" (onClick)="dialogOpen.set(false)" />
-          <p-button label="Guardar concurso" type="submit" [loading]="saving()" />
+          <button type="button" class="g-btn g-btn-secondary" (click)="dialogOpen.set(false)">Cancelar</button>
+          <button type="submit" class="g-btn g-btn-primary" [disabled]="saving()">
+            {{ saving() ? 'Guardando...' : 'Guardar concurso' }}
+          </button>
         </div>
       </form>
-    </p-dialog>
+    </app-modal>
   `,
   styles: `
     .contests-grid {
@@ -370,6 +343,7 @@ import { GrafiaIconComponent } from '../../shared/components/grafia-icon.compone
       gap: 0.45rem;
       font-size: 0.86rem;
       font-weight: 600;
+      cursor: pointer;
     }
     .modal-footer {
       display: flex;
@@ -396,6 +370,9 @@ export class ContestsComponent {
   readonly saving = signal(false);
 
   readonly activeWords = computed(() => this.words().filter((w) => w.status === 'active'));
+  readonly wordMultiOptions = computed(() =>
+    this.activeWords().map((w) => ({ id: w.id, label: `${w.word} (${w.category})` })),
+  );
   readonly activeParticipants = computed(() =>
     this.participants().filter((p) => p.status === 'active'),
   );
@@ -573,11 +550,11 @@ export class ContestsComponent {
         wordIds: chosenWords,
         participantIds: v.participantIds,
         rules: {
-          questionCount: v.questionCount,
-          roundsCount: v.roundsCount,
-          timePerWordSeconds: v.timePerWordSeconds,
-          pointsPerCorrect: v.pointsPerCorrect,
-          penaltyPerWrong: v.penaltyPerWrong,
+          questionCount: Number(v.questionCount) || 20,
+          roundsCount: Number(v.roundsCount) || 1,
+          timePerWordSeconds: Number(v.timePerWordSeconds) || 0,
+          pointsPerCorrect: Number(v.pointsPerCorrect) || 10,
+          penaltyPerWrong: Number(v.penaltyPerWrong) || 0,
           maxAttempts: 1,
           definitionVisibility: v.definitionVisibility,
           showExpectedWordOnStage: v.showExpectedWordOnStage,
@@ -609,7 +586,7 @@ export class ContestsComponent {
       message: `¿Seguro que deseas eliminar el concurso "${contest.name}"?`,
       acceptLabel: 'Eliminar',
       rejectLabel: 'Cancelar',
-      acceptButtonStyleClass: 'p-button-danger',
+      danger: true,
       accept: async () => {
         await this.contestRepo.remove(contest.id);
         const instId = this.appState.activeInstitution()?.id;
@@ -630,13 +607,13 @@ export class ContestsComponent {
     return map[status];
   }
 
-  statusSeverity(status: ContestStatus): 'secondary' | 'info' | 'warn' | 'success' | 'danger' {
-    const map: Record<ContestStatus, 'secondary' | 'info' | 'warn' | 'success' | 'danger'> = {
-      draft: 'secondary',
-      scheduled: 'info',
-      in_progress: 'warn',
-      finished: 'success',
-      cancelled: 'danger',
+  statusBadgeClass(status: ContestStatus): string {
+    const map: Record<ContestStatus, string> = {
+      draft: 'badge-neutral',
+      scheduled: 'badge-info',
+      in_progress: 'badge-warn',
+      finished: 'badge-success',
+      cancelled: 'badge-danger',
     };
     return map[status];
   }

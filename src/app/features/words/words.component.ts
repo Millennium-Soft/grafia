@@ -1,13 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { ConfirmationService } from 'primeng/api';
-import { ButtonModule } from 'primeng/button';
-import { DialogModule } from 'primeng/dialog';
-import { InputTextModule } from 'primeng/inputtext';
-import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
-import { TagModule } from 'primeng/tag';
-import { TextareaModule } from 'primeng/textarea';
 import {
   CreateWordInput,
   EducationLevel,
@@ -17,26 +9,16 @@ import {
 } from '../../core/domain';
 import { WordRepository } from '../../core/repositories';
 import { AppStateService } from '../../core/services/app-state.service';
-import { NotificationService } from '../../core/services/notification.service';
+import { ConfirmationService, NotificationService } from '../../core/services/notification.service';
 import { GrafiaIconComponent } from '../../shared/components/grafia-icon.component';
+import { GrafiaModalComponent } from '../../shared/ui/grafia-modal.component';
 import { parseCsv, toCsv } from '../../shared/utils/csv.utils';
 import { normalizeSpanishWord } from '../../shared/utils/text.utils';
 
 @Component({
   selector: 'app-words',
   standalone: true,
-  imports: [
-    FormsModule,
-    ReactiveFormsModule,
-    ButtonModule,
-    DialogModule,
-    InputTextModule,
-    TextareaModule,
-    SelectModule,
-    TableModule,
-    TagModule,
-    GrafiaIconComponent,
-  ],
+  imports: [FormsModule, ReactiveFormsModule, GrafiaIconComponent, GrafiaModalComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="page-header">
@@ -47,14 +29,17 @@ import { normalizeSpanishWord } from '../../shared/utils/text.utils';
         </p>
       </div>
       <div class="actions-row">
-        <label class="file-btn">
+        <label class="g-btn g-btn-secondary" style="cursor: pointer">
           <app-icon name="Upload" [size]="16" />
           <span>Importar CSV/JSON</span>
           <input type="file" accept=".csv,.json" hidden (change)="onImportFile($event)" />
         </label>
-        <p-button label="Exportar CSV" severity="secondary" (onClick)="exportCsv()" />
-        <p-button label="Exportar JSON" severity="secondary" (onClick)="exportJson()" />
-        <p-button label="Nueva palabra" icon="pi pi-plus" (onClick)="openCreate()" />
+        <button type="button" class="g-btn g-btn-secondary" (click)="exportCsv()">Exportar CSV</button>
+        <button type="button" class="g-btn g-btn-secondary" (click)="exportJson()">Exportar JSON</button>
+        <button type="button" class="g-btn g-btn-primary" (click)="openCreate()">
+          <app-icon name="Plus" [size]="16" />
+          <span>Nueva palabra</span>
+        </button>
       </div>
     </section>
 
@@ -63,36 +48,44 @@ import { normalizeSpanishWord } from '../../shared/utils/text.utils';
         <div class="search-box">
           <app-icon name="Search" [size]="16" />
           <input
-            pInputText
+            class="search-input"
             [ngModel]="searchTerm()"
-            (ngModelChange)="searchTerm.set($event)"
+            (ngModelChange)="onFilterChange('search', $event)"
             placeholder="Buscar palabra, definición o categoría..."
           />
         </div>
 
-        <p-select
-          [options]="difficultyFilterOptions"
-          optionLabel="label"
-          optionValue="value"
+        <select
+          class="g-select"
           [ngModel]="difficultyFilter()"
-          (ngModelChange)="difficultyFilter.set($event)"
-          placeholder="Dificultad"
-        />
+          (ngModelChange)="onFilterChange('difficulty', $event)"
+          aria-label="Filtrar por dificultad"
+        >
+          @for (opt of difficultyFilterOptions; track opt.value) {
+            <option [value]="opt.value">{{ opt.label }}</option>
+          }
+        </select>
 
-        <p-select
-          [options]="statusFilterOptions"
-          optionLabel="label"
-          optionValue="value"
+        <select
+          class="g-select"
           [ngModel]="statusFilter()"
-          (ngModelChange)="statusFilter.set($event)"
-          placeholder="Estado"
-        />
+          (ngModelChange)="onFilterChange('status', $event)"
+          aria-label="Filtrar por estado"
+        >
+          @for (opt of statusFilterOptions; track opt.value) {
+            <option [value]="opt.value">{{ opt.label }}</option>
+          }
+        </select>
 
-        <p-button
-          [label]="onlyIssues() ? 'Mostrando alertas (' + issuesCount() + ')' : 'Ver duplicados/incompletas (' + issuesCount() + ')'"
-          [severity]="onlyIssues() ? 'warn' : 'secondary'"
-          (onClick)="onlyIssues.set(!onlyIssues())"
-        />
+        <button
+          type="button"
+          class="g-btn"
+          [class.g-btn-warn]="onlyIssues()"
+          [class.g-btn-secondary]="!onlyIssues()"
+          (click)="toggleIssuesFilter()"
+        >
+          {{ onlyIssues() ? 'Mostrando alertas (' + issuesCount() + ')' : 'Ver duplicados/incompletas (' + issuesCount() + ')' }}
+        </button>
       </div>
 
       @if (duplicateGroupsCount() > 0) {
@@ -101,120 +94,141 @@ import { normalizeSpanishWord } from '../../shared/utils/text.utils';
           <span>
             Se detectaron <strong>{{ duplicateGroupsCount() }}</strong> grupos de palabras duplicadas (ignorando tildes y mayúsculas).
           </span>
-          <p-button
-            label="Eliminar duplicados excedentes"
-            size="small"
-            severity="warn"
-            (onClick)="confirmDeduplicate()"
-          />
+          <button type="button" class="g-btn g-btn-warn g-btn-sm" style="margin-left: auto" (click)="confirmDeduplicate()">
+            Eliminar duplicados excedentes
+          </button>
         </div>
       }
     </div>
 
     <div class="card-panel" style="margin-top: 1rem">
-      <p-table
-        [value]="filteredWords()"
-        [paginator]="true"
-        [rows]="15"
-        [rowsPerPageOptions]="[15, 30, 50, 100]"
-        styleClass="p-datatable-sm"
-      >
-        <ng-template #header>
-          <tr>
-            <th>#</th>
-            <th>Palabra</th>
-            <th>Definición</th>
-            <th>Categoría</th>
-            <th>Nivel / Dificultad</th>
-            <th>Estado</th>
-            <th>Acciones</th>
-          </tr>
-        </ng-template>
-        <ng-template #body let-word let-rowIndex="rowIndex">
-          <tr>
-            <td>{{ word.legacyIndex ?? rowIndex + 1 }}</td>
-            <td>
-              <strong>{{ word.word }}</strong>
-              @if (duplicateIds().has(word.id)) {
-                <span class="badge-pill badge-warn" style="margin-left: 0.35rem">Duplicada</span>
-              }
-              @if (word.isIncomplete) {
-                <span class="badge-pill badge-danger" style="margin-left: 0.35rem">Revisar</span>
-              }
-              @if (word.notes) {
-                <div class="note-text">{{ word.notes }}</div>
-              }
-            </td>
-            <td>
-              <div>{{ word.definition }}</div>
-              @if (word.example) {
-                <div class="note-text">Ej: "{{ word.example }}"</div>
-              }
-            </td>
-            <td>{{ word.category }}</td>
-            <td>
-              <span>{{ word.educationLevel }}</span> ·
-              <span class="capitalize">{{ word.difficulty }}</span>
-            </td>
-            <td>
-              <p-tag
-                [value]="word.status === 'active' ? 'Activa' : 'Inactiva'"
-                [severity]="word.status === 'active' ? 'success' : 'secondary'"
-              />
-            </td>
-            <td>
-              <div class="row-actions">
-                <button type="button" class="mini-btn" title="Editar" (click)="openEdit(word)">
-                  <app-icon name="Pencil" [size]="15" />
-                </button>
-                <button
-                  type="button"
-                  class="mini-btn"
-                  [title]="word.status === 'active' ? 'Desactivar' : 'Activar'"
-                  (click)="toggleStatus(word)"
-                >
-                  <app-icon [name]="word.status === 'active' ? 'EyeOff' : 'Eye'" [size]="15" />
-                </button>
-                <button type="button" class="mini-btn danger" title="Eliminar" (click)="confirmDelete(word)">
-                  <app-icon name="Trash2" [size]="15" />
-                </button>
-              </div>
-            </td>
-          </tr>
-        </ng-template>
-        <ng-template #emptymessage>
-          <tr>
-            <td colspan="7" class="empty-msg">No se encontraron palabras con los filtros aplicados.</td>
-          </tr>
-        </ng-template>
-      </p-table>
+      <div class="g-table-wrap">
+        <table class="g-table">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Palabra</th>
+              <th>Definición</th>
+              <th>Categoría</th>
+              <th>Nivel / Dificultad</th>
+              <th>Estado</th>
+              <th>Acciones</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (word of pagedWords(); track word.id; let i = $index) {
+              <tr>
+                <td>{{ word.legacyIndex ?? (pageIndex() * pageSize() + i + 1) }}</td>
+                <td>
+                  <strong>{{ word.word }}</strong>
+                  @if (duplicateIds().has(word.id)) {
+                    <span class="badge-pill badge-warn" style="margin-left: 0.35rem">Duplicada</span>
+                  }
+                  @if (word.isIncomplete) {
+                    <span class="badge-pill badge-danger" style="margin-left: 0.35rem">Revisar</span>
+                  }
+                  @if (word.notes) {
+                    <div class="note-text">{{ word.notes }}</div>
+                  }
+                </td>
+                <td>
+                  <div>{{ word.definition }}</div>
+                  @if (word.example) {
+                    <div class="note-text">Ej: "{{ word.example }}"</div>
+                  }
+                </td>
+                <td>{{ word.category }}</td>
+                <td>
+                  <span>{{ word.educationLevel }}</span> ·
+                  <span class="capitalize">{{ word.difficulty }}</span>
+                </td>
+                <td>
+                  <span class="badge-pill" [class]="word.status === 'active' ? 'badge-success' : 'badge-neutral'">
+                    {{ word.status === 'active' ? 'Activa' : 'Inactiva' }}
+                  </span>
+                </td>
+                <td>
+                  <div class="row-actions">
+                    <button type="button" class="mini-btn" title="Editar" (click)="openEdit(word)">
+                      <app-icon name="Pencil" [size]="15" />
+                    </button>
+                    <button
+                      type="button"
+                      class="mini-btn"
+                      [title]="word.status === 'active' ? 'Desactivar' : 'Activar'"
+                      (click)="toggleStatus(word)"
+                    >
+                      <app-icon [name]="word.status === 'active' ? 'EyeOff' : 'Eye'" [size]="15" />
+                    </button>
+                    <button type="button" class="mini-btn danger" title="Eliminar" (click)="confirmDelete(word)">
+                      <app-icon name="Trash2" [size]="15" />
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="7" class="empty-msg">No se encontraron palabras con los filtros aplicados.</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+
+      <div class="g-pagination">
+        <span>Mostrando {{ pagedWords().length }} de {{ filteredWords().length }} palabras</span>
+        <div class="actions-row">
+          <select class="g-select" style="width: auto" [ngModel]="pageSize()" (ngModelChange)="onPageSizeChange($event)">
+            <option [ngValue]="15">15 por página</option>
+            <option [ngValue]="30">30 por página</option>
+            <option [ngValue]="50">50 por página</option>
+            <option [ngValue]="100">100 por página</option>
+          </select>
+          <button
+            type="button"
+            class="g-btn g-btn-secondary g-btn-sm"
+            [disabled]="pageIndex() === 0"
+            (click)="pageIndex.set(pageIndex() - 1)"
+          >
+            Anterior
+          </button>
+          <span>Página {{ pageIndex() + 1 }} / {{ totalPages() }}</span>
+          <button
+            type="button"
+            class="g-btn g-btn-secondary g-btn-sm"
+            [disabled]="pageIndex() + 1 >= totalPages()"
+            (click)="pageIndex.set(pageIndex() + 1)"
+          >
+            Siguiente
+          </button>
+        </div>
+      </div>
     </div>
 
-    <p-dialog
+    <app-modal
       [visible]="dialogOpen()"
       (visibleChange)="dialogOpen.set($event)"
-      [modal]="true"
       [header]="editingId() ? 'Editar palabra' : 'Nueva palabra'"
-      [style]="{ width: 'min(640px, 95vw)' }"
+      width="min(640px, 95vw)"
     >
       <form [formGroup]="form" (ngSubmit)="save()" class="modal-form">
         <div class="form-grid">
           <div class="field-group">
             <label for="wordText">Palabra *</label>
-            <input id="wordText" pInputText formControlName="word" placeholder="Ej. Inmarcesible" />
+            <input id="wordText" class="g-input" formControlName="word" placeholder="Ej. Inmarcesible" />
             @if (form.controls.word.invalid && form.controls.word.touched) {
               <span class="field-error">La palabra es obligatoria.</span>
             }
           </div>
           <div class="field-group">
             <label for="wordCat">Categoría *</label>
-            <input id="wordCat" pInputText formControlName="category" placeholder="Ej. Homófonos, Acentuación..." />
+            <input id="wordCat" class="g-input" formControlName="category" placeholder="Ej. Homófonos, Acentuación..." />
           </div>
         </div>
 
         <div class="field-group">
           <label for="wordDef">Definición *</label>
-          <textarea id="wordDef" pTextarea rows="2" formControlName="definition"></textarea>
+          <textarea id="wordDef" class="g-textarea" rows="2" formControlName="definition"></textarea>
           @if (form.controls.definition.invalid && form.controls.definition.touched) {
             <span class="field-error">La definición es obligatoria.</span>
           }
@@ -222,67 +236,51 @@ import { normalizeSpanishWord } from '../../shared/utils/text.utils';
 
         <div class="field-group">
           <label for="wordEx">Ejemplo de uso</label>
-          <input id="wordEx" pInputText formControlName="example" placeholder="Oración de contexto opcional" />
+          <input id="wordEx" class="g-input" formControlName="example" placeholder="Oración de contexto opcional" />
         </div>
 
         <div class="form-grid">
           <div class="field-group">
             <label for="wordLevel">Nivel educativo</label>
-            <p-select
-              inputId="wordLevel"
-              [options]="levelOptions"
-              optionLabel="label"
-              optionValue="value"
-              formControlName="educationLevel"
-            />
+            <select id="wordLevel" class="g-select" formControlName="educationLevel">
+              @for (opt of levelOptions; track opt.value) {
+                <option [value]="opt.value">{{ opt.label }}</option>
+              }
+            </select>
           </div>
           <div class="field-group">
             <label for="wordDiff">Dificultad</label>
-            <p-select
-              inputId="wordDiff"
-              [options]="difficultyOptions"
-              optionLabel="label"
-              optionValue="value"
-              formControlName="difficulty"
-            />
+            <select id="wordDiff" class="g-select" formControlName="difficulty">
+              @for (opt of difficultyOptions; track opt.value) {
+                <option [value]="opt.value">{{ opt.label }}</option>
+              }
+            </select>
           </div>
           <div class="field-group">
             <label for="wordStat">Estado</label>
-            <p-select
-              inputId="wordStat"
-              [options]="statusOptions"
-              optionLabel="label"
-              optionValue="value"
-              formControlName="status"
-            />
+            <select id="wordStat" class="g-select" formControlName="status">
+              @for (opt of statusOptions; track opt.value) {
+                <option [value]="opt.value">{{ opt.label }}</option>
+              }
+            </select>
           </div>
         </div>
 
         <div class="field-group">
           <label for="wordNotes">Observaciones</label>
-          <input id="wordNotes" pInputText formControlName="notes" placeholder="Notas lingüísticas o editoriales" />
+          <input id="wordNotes" class="g-input" formControlName="notes" placeholder="Notas lingüísticas o editoriales" />
         </div>
 
         <div class="modal-footer">
-          <p-button label="Cancelar" severity="secondary" type="button" (onClick)="dialogOpen.set(false)" />
-          <p-button label="Guardar" type="submit" [loading]="saving()" />
+          <button type="button" class="g-btn g-btn-secondary" (click)="dialogOpen.set(false)">Cancelar</button>
+          <button type="submit" class="g-btn g-btn-primary" [disabled]="saving()">
+            {{ saving() ? 'Guardando...' : 'Guardar' }}
+          </button>
         </div>
       </form>
-    </p-dialog>
+    </app-modal>
   `,
   styles: `
-    .file-btn {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.45rem;
-      padding: 0.58rem 0.95rem;
-      border-radius: 8px;
-      border: 1px solid var(--grafia-border);
-      background: #ffffff;
-      font-weight: 600;
-      font-size: 0.9rem;
-      cursor: pointer;
-    }
     .filters-grid {
       display: grid;
       grid-template-columns: 1.5fr 1fr 1fr auto;
@@ -294,14 +292,16 @@ import { normalizeSpanishWord } from '../../shared/utils/text.utils';
       align-items: center;
       gap: 0.5rem;
       border: 1px solid var(--grafia-border);
-      border-radius: 8px;
+      border-radius: 9px;
       padding: 0 0.75rem;
       background: #ffffff;
     }
-    .search-box input {
+    .search-input {
       border: none;
-      box-shadow: none;
+      outline: none;
       width: 100%;
+      padding: 0.54rem 0;
+      font-size: 0.9rem;
     }
     .dup-banner {
       margin-top: 0.85rem;
@@ -316,21 +316,13 @@ import { normalizeSpanishWord } from '../../shared/utils/text.utils';
       gap: 0.65rem;
       font-size: 0.88rem;
     }
-    .dup-banner p-button {
-      margin-left: auto;
-    }
     .note-text {
       font-size: 0.78rem;
       color: var(--grafia-ink-muted);
       margin-top: 0.15rem;
     }
-    .capitalize {
-      text-transform: capitalize;
-    }
-    .row-actions {
-      display: flex;
-      gap: 0.35rem;
-    }
+    .capitalize { text-transform: capitalize; }
+    .row-actions { display: flex; gap: 0.35rem; }
     .mini-btn {
       width: 30px;
       height: 30px;
@@ -343,9 +335,7 @@ import { normalizeSpanishWord } from '../../shared/utils/text.utils';
       justify-content: center;
       color: var(--grafia-ink);
     }
-    .mini-btn.danger {
-      color: var(--grafia-danger);
-    }
+    .mini-btn.danger { color: var(--grafia-danger); }
     .empty-msg {
       text-align: center;
       padding: 2rem;
@@ -380,6 +370,8 @@ export class WordsComponent {
   readonly difficultyFilter = signal<WordDifficulty | 'all'>('all');
   readonly statusFilter = signal<RecordStatus | 'all'>('all');
   readonly onlyIssues = signal(false);
+  readonly pageIndex = signal(0);
+  readonly pageSize = signal(15);
   readonly dialogOpen = signal(false);
   readonly editingId = signal<string | null>(null);
   readonly saving = signal(false);
@@ -471,6 +463,15 @@ export class WordsComponent {
     });
   });
 
+  readonly totalPages = computed(() =>
+    Math.max(1, Math.ceil(this.filteredWords().length / this.pageSize())),
+  );
+
+  readonly pagedWords = computed(() => {
+    const start = this.pageIndex() * this.pageSize();
+    return this.filteredWords().slice(start, start + this.pageSize());
+  });
+
   readonly form = this.fb.nonNullable.group({
     word: ['', [Validators.required]],
     definition: ['', [Validators.required]],
@@ -489,6 +490,23 @@ export class WordsComponent {
         void this.loadWords(instId);
       }
     });
+  }
+
+  onFilterChange(kind: 'search' | 'difficulty' | 'status', value: string): void {
+    this.pageIndex.set(0);
+    if (kind === 'search') this.searchTerm.set(value);
+    else if (kind === 'difficulty') this.difficultyFilter.set(value as WordDifficulty | 'all');
+    else this.statusFilter.set(value as RecordStatus | 'all');
+  }
+
+  toggleIssuesFilter(): void {
+    this.pageIndex.set(0);
+    this.onlyIssues.set(!this.onlyIssues());
+  }
+
+  onPageSizeChange(size: number): void {
+    this.pageSize.set(Number(size));
+    this.pageIndex.set(0);
   }
 
   private async loadWords(institutionId: string): Promise<void> {
@@ -576,7 +594,7 @@ export class WordsComponent {
       message: `¿Seguro que deseas eliminar "${entry.word}" del banco?`,
       acceptLabel: 'Eliminar',
       rejectLabel: 'Cancelar',
-      acceptButtonStyleClass: 'p-button-danger',
+      danger: true,
       accept: async () => {
         await this.wordRepo.remove(entry.id);
         const instId = this.appState.activeInstitution()?.id;
@@ -604,7 +622,7 @@ export class WordsComponent {
       message: `Se conservará la primera aparición de cada palabra y se eliminarán ${idsToDelete.length} registros duplicados (incluyendo rellenos heredados repetidos). ¿Continuar?`,
       acceptLabel: 'Limpiar duplicados',
       rejectLabel: 'Cancelar',
-      acceptButtonStyleClass: 'p-button-warning',
+      danger: true,
       accept: async () => {
         await this.wordRepo.removeBulk(idsToDelete);
         const instId = this.appState.activeInstitution()?.id;

@@ -9,9 +9,6 @@ import {
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { ButtonModule } from 'primeng/button';
-import { InputTextModule } from 'primeng/inputtext';
-import { SelectModule } from 'primeng/select';
 import { VisualProfile } from '../../core/domain';
 import { ContestEngineService } from '../../core/engine/contest-engine.service';
 import { AppStateService } from '../../core/services/app-state.service';
@@ -27,9 +24,6 @@ import { GrafiaLogoComponent } from '../../shared/components/grafia-logo.compone
   imports: [
     FormsModule,
     RouterLink,
-    ButtonModule,
-    InputTextModule,
-    SelectModule,
     GrafiaIconComponent,
     GrafiaLogoComponent,
   ],
@@ -57,14 +51,16 @@ import { GrafiaLogoComponent } from '../../shared/components/grafia-logo.compone
         </div>
 
         <div class="stage-controls">
-          <p-select
-            [options]="profileChoices"
-            optionLabel="label"
-            optionValue="value"
+          <select
+            class="g-select profile-switcher"
             [ngModel]="theme.currentProfile()"
             (ngModelChange)="theme.setStageProfileOverride($event)"
-            styleClass="profile-switcher"
-          />
+            aria-label="Perfil visual del escenario"
+          >
+            @for (opt of profileChoices; track opt.value) {
+              <option [value]="opt.value">{{ opt.label }}</option>
+            }
+          </select>
 
           <button
             type="button"
@@ -232,11 +228,10 @@ import { GrafiaLogoComponent } from '../../shared/components/grafia-logo.compone
 
                     <div class="answer-input-row">
                       <input
-                        pInputText
+                        class="g-input answer-input"
                         [ngModel]="submittedAnswer()"
                         (ngModelChange)="submittedAnswer.set($event)"
                         placeholder="Registro opcional de la respuesta o deletreo..."
-                        class="answer-input"
                       />
                     </div>
 
@@ -358,6 +353,10 @@ import { GrafiaLogoComponent } from '../../shared/components/grafia-logo.compone
       align-items: center;
       gap: 0.75rem;
       flex-wrap: wrap;
+    }
+    .profile-switcher {
+      width: auto;
+      min-width: 175px;
     }
     .inst-host {
       display: flex;

@@ -151,3 +151,218 @@ body {
   background: #e2e8f0;
   color: #334155;
 }
+
+/* Native zero-license Grafia UI controls */
+.g-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  padding: 0.56rem 1rem;
+  border-radius: 9px;
+  border: 1px solid transparent;
+  font-family: inherit;
+  font-weight: 700;
+  font-size: 0.88rem;
+  cursor: pointer;
+  transition: background 0.14s ease, border-color 0.14s ease, opacity 0.14s ease;
+}
+.g-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.g-btn-sm {
+  padding: 0.36rem 0.72rem;
+  font-size: 0.8rem;
+  border-radius: 8px;
+}
+.g-btn-full {
+  width: 100%;
+}
+.g-btn-primary {
+  background: var(--grafia-primary);
+  color: #ffffff;
+}
+.g-btn-primary:hover:not(:disabled) {
+  background: var(--grafia-primary-dark);
+}
+.g-btn-secondary {
+  background: #ffffff;
+  color: var(--grafia-ink);
+  border-color: var(--grafia-border);
+}
+.g-btn-secondary:hover:not(:disabled) {
+  background: var(--grafia-surface-alt);
+}
+.g-btn-success {
+  background: var(--grafia-success);
+  color: #ffffff;
+}
+.g-btn-warn {
+  background: var(--grafia-warning);
+  color: #0f172a;
+}
+.g-btn-danger {
+  background: var(--grafia-danger);
+  color: #ffffff;
+}
+.g-btn-danger-ghost {
+  background: transparent;
+  color: var(--grafia-danger);
+}
+.g-btn-danger-ghost:hover:not(:disabled) {
+  background: #fee2e2;
+}
+
+.g-input,
+.g-select,
+.g-textarea {
+  width: 100%;
+  padding: 0.54rem 0.75rem;
+  border-radius: 9px;
+  border: 1px solid var(--grafia-border);
+  background: #ffffff;
+  color: var(--grafia-ink);
+  font-family: inherit;
+  font-size: 0.9rem;
+  outline: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.g-input:focus,
+.g-select:focus,
+.g-textarea:focus {
+  border-color: var(--grafia-primary);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14);
+}
+.g-textarea {
+  resize: vertical;
+}
+
+.g-switch {
+  appearance: none;
+  width: 42px;
+  height: 24px;
+  border-radius: 999px;
+  background: #cbd5e1;
+  position: relative;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 0.15s ease;
+}
+.g-switch::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+  transition: transform 0.15s ease;
+}
+.g-switch:checked {
+  background: var(--grafia-primary);
+}
+.g-switch:checked::after {
+  transform: translateX(18px);
+}
+
+.g-slider {
+  width: 160px;
+  accent-color: var(--grafia-primary);
+  cursor: pointer;
+}
+
+.g-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+.g-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.89rem;
+}
+.g-table th {
+  text-align: left;
+  padding: 0.65rem 0.75rem;
+  border-bottom: 2px solid var(--grafia-border);
+  color: var(--grafia-ink-muted);
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+}
+.g-table td {
+  padding: 0.72rem 0.75rem;
+  border-bottom: 1px solid var(--grafia-border);
+  vertical-align: middle;
+}
+.g-table tbody tr:hover {
+  background: #f8fafc;
+}
+
+.g-pagination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-top: 0.85rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--grafia-border);
+  font-size: 0.85rem;
+  color: var(--grafia-ink-muted);
+}
+
+.g-skeleton {
+  height: 64px;
+  width: 100%;
+  border-radius: 10px;
+  background: linear-gradient(90deg, #e2e8f0 25%, #f1f5f9 50%, #e2e8f0 75%);
+  background-size: 200% 100%;
+  animation: g-shimmer 1.3s infinite linear;
+}
+@keyframes g-shimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+.g-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.56);
+  backdrop-filter: blur(3px);
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  z-index: 1500;
+}
+.g-modal-dialog {
+  background: #ffffff;
+  border-radius: 18px;
+  border: 1px solid var(--grafia-border);
+  box-shadow: 0 24px 55px rgba(15, 23, 42, 0.25);
+  max-height: 90vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  animation: grafia-pop-in 0.18s ease-out both;
+}
+.g-modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 1rem 1.25rem;
+  border-bottom: 1px solid var(--grafia-border);
+}
+.g-modal-header h3 {
+  margin: 0;
+  font-size: 1.12rem;
+  font-weight: 800;
+}
+.g-modal-body {
+  padding: 1.25rem;
+  overflow-y: auto;
+}

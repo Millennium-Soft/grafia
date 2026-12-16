@@ -1,32 +1,17 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { ConfirmationService } from 'primeng/api';
-import { ButtonModule } from 'primeng/button';
-import { DialogModule } from 'primeng/dialog';
-import { InputTextModule } from 'primeng/inputtext';
-import { SelectModule } from 'primeng/select';
-import { TagModule } from 'primeng/tag';
-import { TextareaModule } from 'primeng/textarea';
-import { ToggleSwitchModule } from 'primeng/toggleswitch';
 import { CreateInstitutionInput, Institution, VisualProfile } from '../../core/domain';
 import { InstitutionRepository } from '../../core/repositories';
 import { AppStateService } from '../../core/services/app-state.service';
-import { NotificationService } from '../../core/services/notification.service';
+import { ConfirmationService, NotificationService } from '../../core/services/notification.service';
+import { GrafiaIconComponent } from '../../shared/components/grafia-icon.component';
+import { GrafiaModalComponent } from '../../shared/ui/grafia-modal.component';
 import { slugifyText } from '../../shared/utils/text.utils';
 
 @Component({
   selector: 'app-institutions',
   standalone: true,
-  imports: [
-    ReactiveFormsModule,
-    ButtonModule,
-    DialogModule,
-    InputTextModule,
-    TextareaModule,
-    SelectModule,
-    TagModule,
-    ToggleSwitchModule,
-  ],
+  imports: [ReactiveFormsModule, GrafiaIconComponent, GrafiaModalComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="page-header">
@@ -36,7 +21,10 @@ import { slugifyText } from '../../shared/utils/text.utils';
           Cada institución mantiene su banco de palabras, participantes, concursos e identidad visual aislados.
         </p>
       </div>
-      <p-button label="Nueva institución" icon="pi pi-plus" (onClick)="openCreate()" />
+      <button type="button" class="g-btn g-btn-primary" (click)="openCreate()">
+        <app-icon name="Plus" [size]="16" />
+        <span>Nueva institución</span>
+      </button>
     </section>
 
     <div class="inst-grid">
@@ -57,7 +45,7 @@ import { slugifyText } from '../../shared/utils/text.utils';
               </div>
             </div>
             @if (inst.id === appState.activeInstitution()?.id) {
-              <p-tag value="Activa" severity="success" />
+              <span class="badge-pill badge-success">Activa</span>
             }
           </div>
 
@@ -72,39 +60,38 @@ import { slugifyText } from '../../shared/utils/text.utils';
 
           <div class="inst-actions">
             @if (inst.id !== appState.activeInstitution()?.id) {
-              <p-button
-                label="Activar"
-                size="small"
-                (onClick)="activateInstitution(inst)"
-              />
+              <button type="button" class="g-btn g-btn-primary g-btn-sm" (click)="activateInstitution(inst)">
+                Activar
+              </button>
             }
-            <p-button label="Editar" size="small" severity="secondary" (onClick)="openEdit(inst)" />
+            <button type="button" class="g-btn g-btn-secondary g-btn-sm" (click)="openEdit(inst)">
+              Editar
+            </button>
             @if (appState.institutions().length > 1) {
-              <p-button
-                label="Eliminar"
-                size="small"
-                severity="danger"
-                [text]="true"
-                (onClick)="confirmDelete(inst)"
-              />
+              <button
+                type="button"
+                class="g-btn g-btn-danger-ghost g-btn-sm"
+                (click)="confirmDelete(inst)"
+              >
+                Eliminar
+              </button>
             }
           </div>
         </article>
       }
     </div>
 
-    <p-dialog
+    <app-modal
       [visible]="dialogOpen()"
       (visibleChange)="dialogOpen.set($event)"
-      [modal]="true"
       [header]="editingId() ? 'Editar institución' : 'Nueva institución'"
-      [style]="{ width: 'min(740px, 95vw)' }"
+      width="min(740px, 95vw)"
     >
       <form [formGroup]="form" (ngSubmit)="save()" class="modal-form">
         <div class="form-grid">
           <div class="field-group">
             <label for="instName">Nombre de la institución *</label>
-            <input id="instName" pInputText formControlName="name" placeholder="Ej. Colegio Nacional / Universidad..." />
+            <input id="instName" class="g-input" formControlName="name" placeholder="Ej. Colegio Nacional / Universidad..." />
             @if (form.controls.name.invalid && form.controls.name.touched) {
               <span class="field-error">Ingresa al menos 3 caracteres.</span>
             }
@@ -112,31 +99,27 @@ import { slugifyText } from '../../shared/utils/text.utils';
 
           <div class="field-group">
             <label for="instLocale">Configuración regional *</label>
-            <p-select
-              inputId="instLocale"
-              [options]="localeOptions"
-              optionLabel="label"
-              optionValue="value"
-              formControlName="locale"
-            />
+            <select id="instLocale" class="g-select" formControlName="locale">
+              @for (opt of localeOptions; track opt.value) {
+                <option [value]="opt.value">{{ opt.label }}</option>
+              }
+            </select>
           </div>
         </div>
 
         <div class="field-group">
           <label for="instDesc">Descripción</label>
-          <textarea id="instDesc" pTextarea rows="2" formControlName="description"></textarea>
+          <textarea id="instDesc" class="g-textarea" rows="2" formControlName="description"></textarea>
         </div>
 
         <div class="form-grid">
           <div class="field-group">
             <label for="instProfile">Perfil visual predeterminado</label>
-            <p-select
-              inputId="instProfile"
-              [options]="profileOptions"
-              optionLabel="label"
-              optionValue="value"
-              formControlName="defaultProfile"
-            />
+            <select id="instProfile" class="g-select" formControlName="defaultProfile">
+              @for (opt of profileOptions; track opt.value) {
+                <option [value]="opt.value">{{ opt.label }}</option>
+              }
+            </select>
           </div>
 
           <div class="field-group">
@@ -163,33 +146,35 @@ import { slugifyText } from '../../shared/utils/text.utils';
         <div class="form-grid">
           <div class="field-group">
             <label for="instEmail">Correo de contacto</label>
-            <input id="instEmail" pInputText formControlName="email" />
+            <input id="instEmail" class="g-input" formControlName="email" />
           </div>
           <div class="field-group">
             <label for="instPhone">Teléfono</label>
-            <input id="instPhone" pInputText formControlName="phone" />
+            <input id="instPhone" class="g-input" formControlName="phone" />
           </div>
           <div class="field-group">
             <label for="instCity">Ciudad</label>
-            <input id="instCity" pInputText formControlName="city" />
+            <input id="instCity" class="g-input" formControlName="city" />
           </div>
           <div class="field-group">
             <label for="instCountry">País</label>
-            <input id="instCountry" pInputText formControlName="country" />
+            <input id="instCountry" class="g-input" formControlName="country" />
           </div>
         </div>
 
-        <div class="switch-row">
-          <p-toggleswitch formControlName="showGrafiaWatermark" inputId="wmSwitch" />
-          <label for="wmSwitch">Mostrar sello discreto "Grafía" en escenarios del concurso</label>
-        </div>
+        <label class="switch-row">
+          <input type="checkbox" class="g-switch" formControlName="showGrafiaWatermark" />
+          <span>Mostrar sello discreto "Grafía" en escenarios del concurso</span>
+        </label>
 
         <div class="modal-footer">
-          <p-button label="Cancelar" severity="secondary" type="button" (onClick)="dialogOpen.set(false)" />
-          <p-button label="Guardar institución" type="submit" [loading]="saving()" />
+          <button type="button" class="g-btn g-btn-secondary" (click)="dialogOpen.set(false)">Cancelar</button>
+          <button type="submit" class="g-btn g-btn-primary" [disabled]="saving()">
+            {{ saving() ? 'Guardando...' : 'Guardar institución' }}
+          </button>
         </div>
       </form>
-    </p-dialog>
+    </app-modal>
   `,
   styles: `
     .inst-grid {
@@ -291,6 +276,7 @@ import { slugifyText } from '../../shared/utils/text.utils';
       align-items: center;
       gap: 0.65rem;
       font-size: 0.9rem;
+      cursor: pointer;
     }
     .modal-footer {
       display: flex;
@@ -460,7 +446,7 @@ export class InstitutionsComponent {
       message: `Se eliminará "${inst.name}" junto con sus palabras, concursos, participantes y resultados asociados. ¿Continuar?`,
       acceptLabel: 'Sí, eliminar',
       rejectLabel: 'Cancelar',
-      acceptButtonStyleClass: 'p-button-danger',
+      danger: true,
       accept: async () => {
         await this.institutionRepo.remove(inst.id);
         await this.appState.refreshInstitutions();

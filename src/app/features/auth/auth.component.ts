@@ -1,8 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { ButtonModule } from 'primeng/button';
-import { InputTextModule } from 'primeng/inputtext';
 import { AppStateService } from '../../core/services/app-state.service';
 import { NotificationService } from '../../core/services/notification.service';
 import { AppAuthService } from '../../infrastructure/firebase/firebase-auth.service';
@@ -11,7 +9,7 @@ import { GrafiaLogoComponent } from '../../shared/components/grafia-logo.compone
 @Component({
   selector: 'app-auth',
   standalone: true,
-  imports: [ReactiveFormsModule, RouterLink, ButtonModule, InputTextModule, GrafiaLogoComponent],
+  imports: [ReactiveFormsModule, RouterLink, GrafiaLogoComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="auth-page">
@@ -30,26 +28,27 @@ import { GrafiaLogoComponent } from '../../shared/components/grafia-logo.compone
             Este entorno está operando en modo local/escritorio sin credenciales de Firebase Web.
             Puedes ingresar directamente al panel administrativo.
             <div style="margin-top: 0.75rem">
-              <a routerLink="/admin/dashboard" class="p-button p-component">Ir al Dashboard</a>
+              <a routerLink="/admin/dashboard" class="g-btn g-btn-primary" style="text-decoration: none">Ir al Dashboard</a>
             </div>
           </div>
         } @else {
           <form [formGroup]="form" (ngSubmit)="submit()" class="auth-form">
             <div class="field-group">
               <label for="email">Correo electrónico</label>
-              <input id="email" type="email" pInputText formControlName="email" placeholder="nombre@institucion.edu" />
+              <input id="email" type="email" class="g-input" formControlName="email" placeholder="nombre@institucion.edu" />
             </div>
             <div class="field-group">
               <label for="password">Contraseña</label>
-              <input id="password" type="password" pInputText formControlName="password" placeholder="Mínimo 6 caracteres" />
+              <input id="password" type="password" class="g-input" formControlName="password" placeholder="Mínimo 6 caracteres" />
             </div>
 
-            <p-button
+            <button
               type="submit"
-              [label]="isRegister() ? 'Registrar cuenta' : 'Entrar'"
-              [loading]="submitting()"
-              styleClass="w-full"
-            />
+              class="g-btn g-btn-primary g-btn-full"
+              [disabled]="submitting()"
+            >
+              {{ submitting() ? 'Procesando...' : (isRegister() ? 'Registrar cuenta' : 'Entrar') }}
+            </button>
           </form>
 
           <button type="button" class="toggle-mode" (click)="isRegister.set(!isRegister())">
