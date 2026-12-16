@@ -15,6 +15,7 @@ export class AppStateService {
   private readonly settingsSignal = signal<AppSettings | null>(null);
   private readonly initializedSignal = signal(false);
   private lastLoadedUid: string | null = null;
+  private workspaceLoadPromise: Promise<void> | null = null;
 
   readonly runtimeMode = detectPersistenceRuntime();
   readonly isDesktop = typeof window !== 'undefined' && Boolean(window.grafiaApi?.isDesktop);
@@ -42,11 +43,9 @@ export class AppStateService {
         if (!this.auth.isAuthReady()) return;
         const user = this.auth.currentUser();
         const uid = user?.uid ?? null;
-        if (uid && uid !== this.lastLoadedUid) {
-          this.lastLoadedUid = uid;
-          void this.loadRemoteWorkspace();
-        } else if (!uid && this.lastLoadedUid !== null) {
+        if (!uid && this.lastLoadedUid !== null) {
           this.lastLoadedUid = null;
+          this.workspaceLoadPromise = null;
           this.institutionsSignal.set([]);
           this.settingsSignal.set(createInitialSnapshot().settings);
         }
@@ -60,12 +59,10 @@ export class AppStateService {
     if (this.runtimeMode === 'firebase-web') {
       await this.auth.waitUntilReady();
       if (!this.auth.currentUser()) {
-        // Unauthenticated visitor on Web: provide safe default settings without hitting Firestore
         this.settingsSignal.set(createInitialSnapshot().settings);
         this.initializedSignal.set(true);
         return;
       }
-      this.lastLoadedUid = this.auth.currentUser()!.uid;
     }
 
     await this.loadRemoteWorkspace();
@@ -73,23 +70,42 @@ export class AppStateService {
   }
 
   async loadRemoteWorkspace(): Promise<void> {
-    const [institutions, settings] = await Promise.all([
-      this.institutionRepo.list(),
-      this.settingsRepo.get(),
-    ]);
-    this.institutionsSignal.set(institutions);
+    const uid = this.runtimeMode === 'firebase-web' ? (this.auth.currentUser()?.uid ?? null) : 'local';
+    if (!uid) return;
 
-    if (
-      institutions.length > 0 &&
-      !institutions.some((i) => i.id === settings.activeInstitutionId)
-    ) {
-      const fixed = await this.settingsRepo.save({
-        ...settings,
-        activeInstitutionId: institutions[0].id,
-      });
-      this.settingsSignal.set(fixed);
-    } else {
-      this.settingsSignal.set(settings);
+    if (this.lastLoadedUid === uid && this.institutionsSignal().length > 0) {
+      return;
+    }
+    if (this.workspaceLoadPromise) {
+      return this.workspaceLoadPromise;
+    }
+
+    this.workspaceLoadPromise = (async () => {
+      const [institutions, settings] = await Promise.all([
+        this.institutionRepo.list(),
+        this.settingsRepo.get(),
+      ]);
+      this.institutionsSignal.set(institutions);
+
+      if (
+        institutions.length > 0 &&
+        !institutions.some((i) => i.id === settings.activeInstitutionId)
+      ) {
+        const fixed = await this.settingsRepo.save({
+          ...settings,
+          activeInstitutionId: institutions[0].id,
+        });
+        this.settingsSignal.set(fixed);
+      } else {
+        this.settingsSignal.set(settings);
+      }
+      this.lastLoadedUid = uid;
+    })();
+
+    try {
+      await this.workspaceLoadPromise;
+    } finally {
+      this.workspaceLoadPromise = null;
     }
   }
 

@@ -129,10 +129,6 @@ service cloud.firestore {
       return request.auth != null;
     }
 
-    function isOwner(userId) {
-      return isAuthenticated() && request.auth.uid == userId;
-    }
-
     function isDocOwner() {
       return isAuthenticated() &&
              resource != null &&
@@ -557,7 +553,8 @@ service cloud.firestore {
     // ===============================================================
 
     match /institutions/{docId} {
-      allow read: if isDocOwner();
+      allow get: if isAuthenticated() && resource.data.ownerUid == request.auth.uid;
+      allow list: if isAuthenticated() && resource.data.ownerUid == request.auth.uid;
       allow create: if isAuthenticated() &&
                        uidUnchanged() &&
                        isValidInstitution(docId);
@@ -569,7 +566,8 @@ service cloud.firestore {
     }
 
     match /words/{docId} {
-      allow read: if isDocOwner();
+      allow get: if isAuthenticated() && resource.data.ownerUid == request.auth.uid;
+      allow list: if isAuthenticated() && resource.data.ownerUid == request.auth.uid;
       allow create: if isAuthenticated() &&
                        uidUnchanged() &&
                        isValidWord(docId);
@@ -581,7 +579,8 @@ service cloud.firestore {
     }
 
     match /participants/{docId} {
-      allow read: if isDocOwner();
+      allow get: if isAuthenticated() && resource.data.ownerUid == request.auth.uid;
+      allow list: if isAuthenticated() && resource.data.ownerUid == request.auth.uid;
       allow create: if isAuthenticated() &&
                        uidUnchanged() &&
                        isValidParticipant(docId);
@@ -593,7 +592,8 @@ service cloud.firestore {
     }
 
     match /contests/{docId} {
-      allow read: if isDocOwner();
+      allow get: if isAuthenticated() && resource.data.ownerUid == request.auth.uid;
+      allow list: if isAuthenticated() && resource.data.ownerUid == request.auth.uid;
       allow create: if isAuthenticated() &&
                        uidUnchanged() &&
                        isValidContest(docId);
@@ -605,7 +605,8 @@ service cloud.firestore {
     }
 
     match /results/{docId} {
-      allow read: if isDocOwner();
+      allow get: if isAuthenticated() && resource.data.ownerUid == request.auth.uid;
+      allow list: if isAuthenticated() && resource.data.ownerUid == request.auth.uid;
       allow create: if isAuthenticated() &&
                        uidUnchanged() &&
                        isValidResult(docId);
@@ -618,8 +619,10 @@ service cloud.firestore {
 
     match /settings/{docId} {
       // Allow get on the user's deterministic settings doc before initial creation
-      allow read: if isAuthenticated() &&
-                     (docId == 'settings_' + request.auth.uid || isDocOwner());
+      allow get: if isAuthenticated() &&
+                    (docId == 'settings_' + request.auth.uid ||
+                     (resource != null && resource.data.ownerUid == request.auth.uid));
+      allow list: if isAuthenticated() && resource.data.ownerUid == request.auth.uid;
       allow create: if isAuthenticated() &&
                        uidUnchanged() &&
                        isValidSettings(docId);
