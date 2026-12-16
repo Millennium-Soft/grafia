@@ -237,10 +237,6 @@ service cloud.firestore {
       return val is string && val in ['in_progress', 'completed', 'aborted'];
     }
 
-    function isValidAttemptOutcome(val) {
-      return val is string && val in ['correct', 'incorrect', 'skipped', 'timeout'];
-    }
-
     function isValidIdList(listData, maxSize) {
       return listData is list &&
              listData.size() <= maxSize &&
@@ -447,22 +443,16 @@ service cloud.firestore {
       return attempt is map &&
              attempt.keys().hasOnly(allowed) &&
              attempt.keys().hasAll(required) &&
-             validString(attempt.id, 1, 128) &&
-             attempt.roundNumber is int && attempt.roundNumber >= 1 && attempt.roundNumber <= 1000 &&
-             attempt.turnIndex is int && attempt.turnIndex >= 1 && attempt.turnIndex <= 5000 &&
-             (!('boardNumber' in attempt) ||
-              (attempt.boardNumber is int && attempt.boardNumber >= 1 && attempt.boardNumber <= 10000)) &&
-             validString(attempt.wordId, 1, 128) &&
-             validString(attempt.wordText, 1, 200) &&
-             validString(attempt.category, 1, 120) &&
-             (!('participantId' in attempt) || validString(attempt.participantId, 1, 128)) &&
-             (!('participantName' in attempt) || validString(attempt.participantName, 1, 200)) &&
-             validString(attempt.submittedAnswer, 0, 200) &&
-             isValidAttemptOutcome(attempt.outcome) &&
-             attempt.pointsAwarded is number && attempt.pointsAwarded >= -10000 && attempt.pointsAwarded <= 10000 &&
-             attempt.elapsedSeconds is number && attempt.elapsedSeconds >= 0 && attempt.elapsedSeconds <= 86400 &&
-             (!('moderatorNote' in attempt) || validString(attempt.moderatorNote, 0, 500)) &&
-             isValidIsoDateString(attempt.timestamp);
+             attempt.id is string && attempt.id.size() >= 1 && attempt.id.size() <= 128 &&
+             attempt.roundNumber is int && attempt.roundNumber >= 1 &&
+             attempt.turnIndex is int && attempt.turnIndex >= 1 &&
+             attempt.wordId is string && attempt.wordId.size() <= 128 &&
+             attempt.wordText is string && attempt.wordText.size() <= 200 &&
+             attempt.submittedAnswer is string && attempt.submittedAnswer.size() <= 200 &&
+             attempt.outcome in ['correct', 'incorrect', 'skipped', 'timeout'] &&
+             attempt.pointsAwarded is number &&
+             attempt.elapsedSeconds is number &&
+             attempt.timestamp is string && attempt.timestamp.size() <= 40;
     }
 
     function isValidParticipantStanding(row) {
@@ -474,15 +464,14 @@ service cloud.firestore {
       return row is map &&
              row.keys().hasOnly(keys) &&
              row.keys().hasAll(keys) &&
-             validString(row.participantId, 1, 128) &&
-             validString(row.participantName, 1, 200) &&
-             validString(row.groupOrGrade, 1, 100) &&
-             row.totalPoints is number && row.totalPoints >= -1000000 && row.totalPoints <= 1000000 &&
-             row.correctCount is int && row.correctCount >= 0 && row.correctCount <= 5000 &&
-             row.incorrectCount is int && row.incorrectCount >= 0 && row.incorrectCount <= 5000 &&
-             row.skippedCount is int && row.skippedCount >= 0 && row.skippedCount <= 5000 &&
-             row.averageTimeSeconds is number && row.averageTimeSeconds >= 0 && row.averageTimeSeconds <= 86400 &&
-             row.rank is int && row.rank >= 1 && row.rank <= 5000;
+             row.participantId is string && row.participantId.size() <= 128 &&
+             row.participantName is string && row.participantName.size() <= 200 &&
+             row.totalPoints is number &&
+             row.correctCount is int && row.correctCount >= 0 &&
+             row.incorrectCount is int && row.incorrectCount >= 0 &&
+             row.skippedCount is int && row.skippedCount >= 0 &&
+             row.averageTimeSeconds is number &&
+             row.rank is int && row.rank >= 1;
     }
 
     function isValidResult(docId) {
@@ -511,15 +500,12 @@ service cloud.firestore {
              isValidResultStatus(data.status) &&
              data.attempts is list &&
              data.attempts.size() <= 2000 &&
-             (data.attempts.size() == 0 ||
-              (isValidWordAttempt(data.attempts[0]) &&
-               isValidWordAttempt(data.attempts[data.attempts.size() - 1]))) &&
+             (data.attempts.size() == 0 || isValidWordAttempt(data.attempts[0])) &&
              data.standings is list &&
              data.standings.size() <= 500 &&
-             (data.standings.size() == 0 ||
-              (isValidParticipantStanding(data.standings[0]) &&
-               isValidParticipantStanding(data.standings[data.standings.size() - 1]))) &&
-             isValidIdList(data.winnerIds, 100) &&
+             (data.standings.size() == 0 || isValidParticipantStanding(data.standings[0])) &&
+             data.winnerIds is list &&
+             data.winnerIds.size() <= 100 &&
              validString(data.ownerUid, 1, 128);
     }
 
