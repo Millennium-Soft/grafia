@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none" role="img" aria-label="Grafía Isotipo Oscuro">
+  <defs>
+    <linearGradient id="grafiaInkDark" x1="8" y1="8" x2="56" y2="56" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#60A5FA" />
+      <stop offset="100%" stop-color="#93C5FD" />
+    </linearGradient>
+    <linearGradient id="grafiaAccentDark" x1="36" y1="6" x2="54" y2="24" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FBBF24" />
+      <stop offset="100%" stop-color="#F59E0B" />
+    </linearGradient>
+  </defs>
+  <rect x="4" y="4" width="56" height="56" rx="16" fill="#0F172A" stroke="#1E293B" stroke-width="2" />
+  <path
+    d="M36 16C25.507 16 17 24.507 17 35C17 45.493 25.507 54 36 54C44.837 54 52 47.732 52 39V33H35V39.5H45.2C43.9 44.3 40.3 47.4 36 47.4C29.15 47.4 23.8 41.9 23.8 35C23.8 28.1 29.15 22.6 36 22.6C38.6 22.6 40.9 23.4 42.8 24.8L47.3 19.6C44.1 17.3 40.2 16 36 16Z"
+    fill="url(#grafiaInkDark)"
+  />
+  <path d="M41.5 19.5L51.5 9.5C52.6 8.4 54.4 9.2 54.4 10.7C54.4 11.2 54.2 11.7 53.8 12.1L44.2 21.7C43.4 22.5 42.1 22.5 41.3 21.7C40.6 21.0 40.7 20.1 41.5 19.5Z" fill="url(#grafiaAccentDark)" />
+  <circle cx="35" cy="36" r="2.2" fill="#FBBF24" />
+</svg>

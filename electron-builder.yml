@@ -1,0 +1,24 @@
+appId: com.grafia.desktop
+productName: Grafia
+copyright: Copyright © 2026 Grafia
+directories:
+  output: release
+files:
+  - dist/grafia/browser/**/*
+  - dist-electron/**/*
+  - package.json
+win:
+  icon: build/icon.png
+  target:
+    - target: nsis
+      arch:
+        - x64
+    - target: portable
+      arch:
+        - x64
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+  artifactName: Grafia-Setup-${version}.${ext}
+portable:
+  artifactName: Grafia-Portable-${version}.${ext}

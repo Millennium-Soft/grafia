@@ -1,0 +1,63 @@
+@keyframes grafia-pop-in {
+  0% {
+    opacity: 0;
+    transform: translateY(18px) scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes grafia-word-reveal {
+  0% {
+    opacity: 0;
+    letter-spacing: 0.08em;
+    transform: scale(0.92);
+  }
+  100% {
+    opacity: 1;
+    letter-spacing: normal;
+    transform: scale(1);
+  }
+}
+
+@keyframes grafia-pulse-ring {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.03);
+  }
+}
+
+.anim-pop-in {
+  animation: grafia-pop-in 0.36s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.anim-word-reveal {
+  animation: grafia-word-reveal 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.anim-pulse-soft {
+  animation: grafia-pulse-ring 2s ease-in-out infinite;
+}
+
+:root[data-reduced-motion='true'] *,
+:root[data-reduced-motion='true'] *::before,
+:root[data-reduced-motion='true'] *::after {
+  animation-duration: 0.001ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.001ms !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+}

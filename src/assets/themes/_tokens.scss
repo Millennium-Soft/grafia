@@ -1,0 +1,93 @@
+:root {
+  --grafia-ink: #0f172a;
+  --grafia-ink-muted: #475569;
+  --grafia-primary: #2563eb;
+  --grafia-primary-dark: #1e3a8a;
+  --grafia-accent: #f59e0b;
+  --grafia-success: #10b981;
+  --grafia-danger: #ef4444;
+  --grafia-warning: #f59e0b;
+
+  --grafia-bg: #f8fafc;
+  --grafia-surface: #ffffff;
+  --grafia-surface-alt: #f1f5f9;
+  --grafia-border: #e2e8f0;
+
+  --inst-primary: #1e3a8a;
+  --inst-secondary: #0f172a;
+  --inst-accent: #f59e0b;
+
+  /* Stage theme defaults (Bachillerato) */
+  --stage-bg: linear-gradient(135deg, #0f172a 0%, #1e293b 50%, #172554 100%);
+  --stage-surface: rgba(255, 255, 255, 0.96);
+  --stage-card-bg: #ffffff;
+  --stage-card-text: #0f172a;
+  --stage-text: #f8fafc;
+  --stage-text-muted: #cbd5e1;
+  --stage-accent: var(--inst-accent, #f59e0b);
+  --stage-tile-bg: #1e293b;
+  --stage-tile-text: #f8fafc;
+  --stage-tile-border: rgba(148, 163, 184, 0.35);
+  --stage-tile-radius: 14px;
+  --stage-card-radius: 24px;
+  --stage-font-display: 'Segoe UI', system-ui, -apple-system, sans-serif;
+  --stage-font-body: 'Segoe UI', system-ui, -apple-system, sans-serif;
+  --stage-shadow: 0 24px 48px rgba(15, 23, 42, 0.28);
+}
+
+/* PERFIL PRIMARIA: vivo, lúdico, amigable, botones grandes */
+:root[data-theme-profile='primaria'] {
+  --stage-bg: radial-gradient(circle at 15% 15%, #fef08a 0%, #bae6fd 45%, #c7d2fe 100%);
+  --stage-surface: #ffffff;
+  --stage-card-bg: #fffdf7;
+  --stage-card-text: #1e293b;
+  --stage-text: #0f172a;
+  --stage-text-muted: #334155;
+  --stage-accent: #f97316;
+  --stage-tile-bg: #ffffff;
+  --stage-tile-text: #1d4ed8;
+  --stage-tile-border: #60a5fa;
+  --stage-tile-radius: 20px;
+  --stage-card-radius: 32px;
+  --stage-shadow: 0 20px 40px rgba(37, 99, 235, 0.18);
+}
+
+/* PERFIL BACHILLERATO: dinámico, juvenil, tecnológico */
+:root[data-theme-profile='bachillerato'] {
+  --stage-bg: linear-gradient(135deg, #0f172a 0%, #1e1b4b 55%, #1d4ed8 100%);
+  --stage-surface: rgba(255, 255, 255, 0.97);
+  --stage-card-bg: #ffffff;
+  --stage-card-text: #0f172a;
+  --stage-text: #f8fafc;
+  --stage-text-muted: #cbd5e1;
+  --stage-accent: #f59e0b;
+  --stage-tile-bg: rgba(30, 41, 59, 0.9);
+  --stage-tile-text: #f8fafc;
+  --stage-tile-border: rgba(96, 165, 250, 0.45);
+  --stage-tile-radius: 14px;
+  --stage-card-radius: 24px;
+  --stage-shadow: 0 24px 48px rgba(15, 23, 42, 0.35);
+}
+
+/* PERFIL ADULTOS: sobrio, editorial, elegante */
+:root[data-theme-profile='adultos'] {
+  --stage-bg: linear-gradient(160deg, #f8fafc 0%, #e2e8f0 100%);
+  --stage-surface: #ffffff;
+  --stage-card-bg: #ffffff;
+  --stage-card-text: #0f172a;
+  --stage-text: #0f172a;
+  --stage-text-muted: #475569;
+  --stage-accent: #b45309;
+  --stage-tile-bg: #ffffff;
+  --stage-tile-text: #0f172a;
+  --stage-tile-border: #cbd5e1;
+  --stage-tile-radius: 10px;
+  --stage-card-radius: 16px;
+  --stage-font-display: Georgia, 'Times New Roman', serif;
+  --stage-shadow: 0 18px 40px rgba(15, 23, 42, 0.1);
+}
+
+:root[data-high-contrast='true'] {
+  --grafia-border: #0f172a;
+  --stage-tile-border: #f59e0b;
+}

@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 180" fill="none" role="img" aria-label="Mascota académica Grafía">
+  <circle cx="90" cy="94" r="74" fill="#FEF3C7" />
+  <!-- Body -->
+  <ellipse cx="90" cy="112" rx="46" ry="44" fill="#0284C7" />
+  <ellipse cx="90" cy="120" rx="30" ry="30" fill="#E0F2FE" />
+  <!-- Wings -->
+  <path d="M45 96C30 105 28 126 44 138C50 128 52 112 45 96Z" fill="#0369A1" />
+  <path d="M135 96C150 105 152 126 136 138C130 128 128 112 135 96Z" fill="#0369A1" />
+  <!-- Eyes -->
+  <circle cx="72" cy="84" r="16" fill="#FFFFFF" stroke="#0F172A" stroke-width="3" />
+  <circle cx="108" cy="84" r="16" fill="#FFFFFF" stroke="#0F172A" stroke-width="3" />
+  <path d="M88 84H92" stroke="#0F172A" stroke-width="3" />
+  <circle cx="74" cy="84" r="6" fill="#0F172A" />
+  <circle cx="106" cy="84" r="6" fill="#0F172A" />
+  <circle cx="76" cy="81" r="2" fill="#FFFFFF" />
+  <circle cx="108" cy="81" r="2" fill="#FFFFFF" />
+  <!-- Beak -->
+  <path d="M84 95L90 105L96 95H84Z" fill="#F59E0B" />
+  <!-- Graduation cap -->
+  <path d="M48 54L90 36L132 54L90 70L48 54Z" fill="#1E293B" />
+  <rect x="68" y="60" width="44" height="10" rx="3" fill="#334155" />
+  <path d="M126 57V78" stroke="#F59E0B" stroke-width="3" stroke-linecap="round" />
+  <circle cx="126" cy="80" r="4" fill="#F59E0B" />
+  <!-- Star badge -->
+  <path d="M90 112L93.5 119.5L101.5 120.5L95.5 126L97 134L90 130L83 134L84.5 126L78.5 120.5L86.5 119.5L90 112Z" fill="#F59E0B" />
+</svg>

@@ -1,0 +1,638 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model
+// ===============================================================
+//
+// This security rules file assumes the following data structures
+// for the Grafía spelling contest platform. Every root-level
+// collection is strictly isolated per authenticated ownerUid.
+//
+// Collection: institutions/{docId}
+// Document ID: string (e.g. 'inst_...' or 'inst_grafia_demo')
+// Fields:
+//   - id: string (required, immutable, == docId, 1..128 chars)
+//   - name: string (required, 1..160 chars)
+//   - slug: string (required, 1..160 chars)
+//   - description: string (required, 0..2000 chars)
+//   - logoUrl: string (required, empty or https/http/data:image URL, <= 750000 chars)
+//   - branding: map (required: primaryColor, secondaryColor, accentColor)
+//   - contact: map (required: email, phone, website, city, country)
+//   - preferences: map (required: defaultProfile, showGrafiaWatermark, locale, timezone)
+//   - status: string (required, 'active' | 'inactive')
+//   - ownerUid: string (required, immutable, == request.auth.uid)
+//   - createdAt: string (required, immutable, ISO 8601 datetime)
+//   - updatedAt: string (required, ISO 8601 datetime)
+//
+// Collection: words/{docId}
+// Document ID: string (e.g. 'word_...')
+// Fields:
+//   - id: string (required, immutable, == docId, 1..128 chars)
+//   - institutionId: string (required, immutable, 1..128 chars)
+//   - legacyIndex: number (optional, 0..1000000)
+//   - word: string (required, 1..200 chars)
+//   - normalizedWord: string (required, 1..200 chars)
+//   - definition: string (required, 0..2000 chars)
+//   - example: string (required, 0..1000 chars)
+//   - category: string (required, 1..120 chars)
+//   - educationLevel: string (required, 'primaria' | 'bachillerato' | 'adultos' | 'general')
+//   - difficulty: string (required, 'basica' | 'intermedia' | 'avanzada' | 'experta')
+//   - notes: string (required, 0..1000 chars)
+//   - isIncomplete: bool (required)
+//   - status: string (required, 'active' | 'inactive')
+//   - ownerUid: string (required, immutable, == request.auth.uid)
+//   - createdAt: string (required, immutable, ISO 8601 datetime)
+//   - updatedAt: string (required, ISO 8601 datetime)
+//
+// Collection: participants/{docId}
+// Document ID: string (e.g. 'part_...')
+// Fields:
+//   - id: string (required, immutable, == docId, 1..128 chars)
+//   - institutionId: string (required, immutable, 1..128 chars)
+//   - firstName: string (required, 1..100 chars)
+//   - lastName: string (required, 1..100 chars)
+//   - documentNumber: string (optional, 0..60 chars)
+//   - groupOrGrade: string (required, 1..100 chars)
+//   - category: string (required, 1..100 chars)
+//   - educationLevel: string (required, 'primaria' | 'bachillerato' | 'adultos')
+//   - photoUrl: string (optional, empty or https/http/data:image URL, <= 450000 chars)
+//   - status: string (required, 'active' | 'inactive')
+//   - ownerUid: string (required, immutable, == request.auth.uid)
+//   - createdAt: string (required, immutable, ISO 8601 datetime)
+//   - updatedAt: string (required, ISO 8601 datetime)
+//
+// Collection: contests/{docId}
+// Document ID: string (e.g. 'contest_...')
+// Fields:
+//   - id: string (required, immutable, == docId, 1..128 chars)
+//   - institutionId: string (required, immutable, 1..128 chars)
+//   - name: string (required, 1..200 chars)
+//   - description: string (required, 0..2000 chars)
+//   - category: string (required, 1..120 chars)
+//   - educationLevel: string (required, 'primaria' | 'bachillerato' | 'adultos')
+//   - visualProfile: string (required, 'primaria' | 'bachillerato' | 'adultos')
+//   - scheduledDate: string (required, YYYY-MM-DD or ISO 8601)
+//   - status: string (required, 'draft' | 'scheduled' | 'in_progress' | 'finished' | 'cancelled')
+//   - coverImageUrl: string (optional, empty or https/http/data:image URL, <= 750000 chars)
+//   - mode: string (required, 'numbered_board' | 'random_selection' | 'manual_selection' | 'word_sequence' | 'individual' | 'rounds')
+//   - engineType: string (required, 'classic' | 'competitive')
+//   - wordIds: list<string> (required, <= 1000 items)
+//   - participantIds: list<string> (required, <= 500 items)
+//   - rules: map (required, ContestRules)
+//   - ownerUid: string (required, immutable, == request.auth.uid)
+//   - createdAt: string (required, immutable, ISO 8601 datetime)
+//   - updatedAt: string (required, ISO 8601 datetime)
+//
+// Collection: results/{docId}
+// Document ID: string (e.g. 'res_...')
+// Fields:
+//   - id: string (required, immutable, == docId, 1..128 chars)
+//   - institutionId: string (required, immutable, 1..128 chars)
+//   - contestId: string (required, immutable, 1..128 chars)
+//   - contestName: string (required, 1..200 chars)
+//   - category: string (required, 1..120 chars)
+//   - engineType: string (required, 'classic' | 'competitive')
+//   - startedAt: string (required, immutable, ISO 8601 datetime)
+//   - finishedAt: string (optional, ISO 8601 datetime)
+//   - status: string (required, 'in_progress' | 'completed' | 'aborted')
+//   - attempts: list<map> (required, <= 2000 items)
+//   - standings: list<map> (required, <= 500 items)
+//   - winnerIds: list<string> (required, <= 100 items)
+//   - ownerUid: string (required, immutable, == request.auth.uid)
+//
+// Collection: settings/{docId}
+// Document ID: string (e.g. 'settings_{uid}')
+// Fields:
+//   - id: string (required, immutable, == docId, 1..128 chars)
+//   - activeInstitutionId: string (required, 1..128 chars)
+//   - defaultVisualProfile: string (required, 'primaria' | 'bachillerato' | 'adultos')
+//   - musicEnabled: bool (required)
+//   - sfxEnabled: bool (required)
+//   - musicVolume: number (required, 0..1)
+//   - sfxVolume: number (required, 0..1)
+//   - reducedMotion: bool (required)
+//   - highContrast: bool (required)
+//   - schemaVersion: int (required, 1..100)
+//   - ownerUid: string (required, immutable, == request.auth.uid)
+//   - updatedAt: string (required, ISO 8601 datetime)
+//
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isDocOwner() {
+      return isAuthenticated() &&
+             resource != null &&
+             resource.data.ownerUid == request.auth.uid;
+    }
+
+    function uidUnchanged() {
+      return ('ownerUid' in request.resource.data) &&
+             request.resource.data.ownerUid == request.auth.uid;
+    }
+
+    function uidNotModified() {
+      return ('ownerUid' in request.resource.data) &&
+             request.resource.data.ownerUid == resource.data.ownerUid;
+    }
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function validString(val, minLen, maxLen) {
+      return val is string &&
+             val.size() >= minLen &&
+             val.size() <= maxLen;
+    }
+
+    function isValidEmail(email) {
+      return email is string &&
+             email.size() <= 160 &&
+             email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    function isValidUrl(url) {
+      return url is string &&
+             url.size() <= 500 &&
+             (url.matches("^https://.+") || url.matches("^http://.+"));
+    }
+
+    function isValidMediaOrEmptyUrl(val, maxLen) {
+      return val is string &&
+             val.size() <= maxLen &&
+             (val == "" ||
+              val.matches("^https://.+") ||
+              val.matches("^http://.+") ||
+              val.matches("^data:image/[a-zA-Z0-9.+_-]+;base64,.+"));
+    }
+
+    function isValidIsoDateString(val) {
+      return val is string &&
+             val.size() >= 19 &&
+             val.size() <= 40 &&
+             val.matches("^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,9})?(Z|[+-]\\d{2}:\\d{2})?$");
+    }
+
+    function isValidDateOrIsoString(val) {
+      return val is string &&
+             val.size() >= 10 &&
+             val.size() <= 40 &&
+             val.matches("^\\d{4}-\\d{2}-\\d{2}(T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,9})?(Z|[+-]\\d{2}:\\d{2})?)?$");
+    }
+
+    function isValidRecordStatus(val) {
+      return val is string && val in ['active', 'inactive'];
+    }
+
+    function isValidVisualProfile(val) {
+      return val is string && val in ['primaria', 'bachillerato', 'adultos'];
+    }
+
+    function isValidEducationLevel(val) {
+      return val is string && val in ['primaria', 'bachillerato', 'adultos', 'general'];
+    }
+
+    function isValidWordDifficulty(val) {
+      return val is string && val in ['basica', 'intermedia', 'avanzada', 'experta'];
+    }
+
+    function isValidContestStatus(val) {
+      return val is string && val in ['draft', 'scheduled', 'in_progress', 'finished', 'cancelled'];
+    }
+
+    function isValidContestMode(val) {
+      return val is string && val in [
+        'numbered_board',
+        'random_selection',
+        'manual_selection',
+        'word_sequence',
+        'individual',
+        'rounds'
+      ];
+    }
+
+    function isValidEngineType(val) {
+      return val is string && val in ['classic', 'competitive'];
+    }
+
+    function isValidResultStatus(val) {
+      return val is string && val in ['in_progress', 'completed', 'aborted'];
+    }
+
+    function isValidAttemptOutcome(val) {
+      return val is string && val in ['correct', 'incorrect', 'skipped', 'timeout'];
+    }
+
+    function isValidIdList(listData, maxSize) {
+      return listData is list &&
+             listData.size() <= maxSize &&
+             (listData.size() == 0 ||
+              (validString(listData[0], 1, 128) &&
+               validString(listData[listData.size() - 1], 1, 128)));
+    }
+
+    // ===============================================================
+    // Domain Validators (Used in BOTH create and update)
+    // ===============================================================
+
+    function isValidBranding(branding) {
+      return branding is map &&
+             branding.keys().hasOnly(['primaryColor', 'secondaryColor', 'accentColor']) &&
+             branding.keys().hasAll(['primaryColor', 'secondaryColor', 'accentColor']) &&
+             validString(branding.primaryColor, 3, 32) &&
+             validString(branding.secondaryColor, 3, 32) &&
+             validString(branding.accentColor, 3, 32);
+    }
+
+    function isValidContact(contact) {
+      return contact is map &&
+             contact.keys().hasOnly(['email', 'phone', 'website', 'city', 'country']) &&
+             contact.keys().hasAll(['email', 'phone', 'website', 'city', 'country']) &&
+             (contact.email == "" || isValidEmail(contact.email)) &&
+             validString(contact.phone, 0, 40) &&
+             (contact.website == "" || isValidUrl(contact.website)) &&
+             validString(contact.city, 0, 100) &&
+             validString(contact.country, 0, 100);
+    }
+
+    function isValidInstitutionPreferences(prefs) {
+      return prefs is map &&
+             prefs.keys().hasOnly(['defaultProfile', 'showGrafiaWatermark', 'locale', 'timezone']) &&
+             prefs.keys().hasAll(['defaultProfile', 'showGrafiaWatermark', 'locale', 'timezone']) &&
+             isValidVisualProfile(prefs.defaultProfile) &&
+             prefs.showGrafiaWatermark is bool &&
+             validString(prefs.locale, 2, 20) &&
+             validString(prefs.timezone, 2, 64);
+    }
+
+    function isValidInstitution(docId) {
+      let data = request.resource.data;
+      let allowed = [
+        'id', 'name', 'slug', 'description', 'logoUrl',
+        'branding', 'contact', 'preferences', 'status',
+        'ownerUid', 'createdAt', 'updatedAt'
+      ];
+      return hasOnlyAllowedFields(allowed) &&
+             hasRequiredFields(allowed) &&
+             validString(data.id, 1, 128) &&
+             data.id == docId &&
+             validString(data.name, 1, 160) &&
+             validString(data.slug, 1, 160) &&
+             validString(data.description, 0, 2000) &&
+             isValidMediaOrEmptyUrl(data.logoUrl, 750000) &&
+             isValidBranding(data.branding) &&
+             isValidContact(data.contact) &&
+             isValidInstitutionPreferences(data.preferences) &&
+             isValidRecordStatus(data.status) &&
+             validString(data.ownerUid, 1, 128) &&
+             isValidIsoDateString(data.createdAt) &&
+             isValidIsoDateString(data.updatedAt);
+    }
+
+    function isValidWord(docId) {
+      let data = request.resource.data;
+      let allowed = [
+        'id', 'institutionId', 'legacyIndex', 'word', 'normalizedWord',
+        'definition', 'example', 'category', 'educationLevel', 'difficulty',
+        'notes', 'isIncomplete', 'status', 'ownerUid', 'createdAt', 'updatedAt'
+      ];
+      let required = [
+        'id', 'institutionId', 'word', 'normalizedWord',
+        'definition', 'example', 'category', 'educationLevel', 'difficulty',
+        'notes', 'isIncomplete', 'status', 'ownerUid', 'createdAt', 'updatedAt'
+      ];
+      return hasOnlyAllowedFields(allowed) &&
+             hasRequiredFields(required) &&
+             validString(data.id, 1, 128) &&
+             data.id == docId &&
+             validString(data.institutionId, 1, 128) &&
+             (!('legacyIndex' in data) ||
+              (data.legacyIndex is number && data.legacyIndex >= 0 && data.legacyIndex <= 1000000)) &&
+             validString(data.word, 1, 200) &&
+             validString(data.normalizedWord, 1, 200) &&
+             validString(data.definition, 0, 2000) &&
+             validString(data.example, 0, 1000) &&
+             validString(data.category, 1, 120) &&
+             isValidEducationLevel(data.educationLevel) &&
+             isValidWordDifficulty(data.difficulty) &&
+             validString(data.notes, 0, 1000) &&
+             data.isIncomplete is bool &&
+             isValidRecordStatus(data.status) &&
+             validString(data.ownerUid, 1, 128) &&
+             isValidIsoDateString(data.createdAt) &&
+             isValidIsoDateString(data.updatedAt);
+    }
+
+    function isValidParticipant(docId) {
+      let data = request.resource.data;
+      let allowed = [
+        'id', 'institutionId', 'firstName', 'lastName', 'documentNumber',
+        'groupOrGrade', 'category', 'educationLevel', 'photoUrl',
+        'status', 'ownerUid', 'createdAt', 'updatedAt'
+      ];
+      let required = [
+        'id', 'institutionId', 'firstName', 'lastName',
+        'groupOrGrade', 'category', 'educationLevel',
+        'status', 'ownerUid', 'createdAt', 'updatedAt'
+      ];
+      return hasOnlyAllowedFields(allowed) &&
+             hasRequiredFields(required) &&
+             validString(data.id, 1, 128) &&
+             data.id == docId &&
+             validString(data.institutionId, 1, 128) &&
+             validString(data.firstName, 1, 100) &&
+             validString(data.lastName, 1, 100) &&
+             (!('documentNumber' in data) || validString(data.documentNumber, 0, 60)) &&
+             validString(data.groupOrGrade, 1, 100) &&
+             validString(data.category, 1, 100) &&
+             isValidVisualProfile(data.educationLevel) &&
+             (!('photoUrl' in data) || isValidMediaOrEmptyUrl(data.photoUrl, 450000)) &&
+             isValidRecordStatus(data.status) &&
+             validString(data.ownerUid, 1, 128) &&
+             isValidIsoDateString(data.createdAt) &&
+             isValidIsoDateString(data.updatedAt);
+    }
+
+    function isValidContestRules(rules) {
+      let keys = [
+        'questionCount', 'roundsCount', 'timePerWordSeconds',
+        'pointsPerCorrect', 'penaltyPerWrong', 'maxAttempts',
+        'definitionVisibility', 'showExpectedWordOnStage',
+        'shuffleOrder', 'allowWordRepeat', 'enableSounds', 'enableMusic'
+      ];
+      return rules is map &&
+             rules.keys().hasOnly(keys) &&
+             rules.keys().hasAll(keys) &&
+             rules.questionCount is int && rules.questionCount >= 0 && rules.questionCount <= 1000 &&
+             rules.roundsCount is int && rules.roundsCount >= 0 && rules.roundsCount <= 100 &&
+             rules.timePerWordSeconds is int && rules.timePerWordSeconds >= 0 && rules.timePerWordSeconds <= 3600 &&
+             rules.pointsPerCorrect is number && rules.pointsPerCorrect >= 0 && rules.pointsPerCorrect <= 10000 &&
+             rules.penaltyPerWrong is number && rules.penaltyPerWrong >= 0 && rules.penaltyPerWrong <= 10000 &&
+             rules.maxAttempts is int && rules.maxAttempts >= 1 && rules.maxAttempts <= 20 &&
+             rules.definitionVisibility is string && rules.definitionVisibility in ['always', 'on_demand', 'hidden'] &&
+             rules.showExpectedWordOnStage is bool &&
+             rules.shuffleOrder is bool &&
+             rules.allowWordRepeat is bool &&
+             rules.enableSounds is bool &&
+             rules.enableMusic is bool;
+    }
+
+    function isValidContest(docId) {
+      let data = request.resource.data;
+      let allowed = [
+        'id', 'institutionId', 'name', 'description', 'category',
+        'educationLevel', 'visualProfile', 'scheduledDate', 'status',
+        'coverImageUrl', 'mode', 'engineType', 'wordIds', 'participantIds',
+        'rules', 'ownerUid', 'createdAt', 'updatedAt'
+      ];
+      let required = [
+        'id', 'institutionId', 'name', 'description', 'category',
+        'educationLevel', 'visualProfile', 'scheduledDate', 'status',
+        'mode', 'engineType', 'wordIds', 'participantIds',
+        'rules', 'ownerUid', 'createdAt', 'updatedAt'
+      ];
+      return hasOnlyAllowedFields(allowed) &&
+             hasRequiredFields(required) &&
+             validString(data.id, 1, 128) &&
+             data.id == docId &&
+             validString(data.institutionId, 1, 128) &&
+             validString(data.name, 1, 200) &&
+             validString(data.description, 0, 2000) &&
+             validString(data.category, 1, 120) &&
+             isValidVisualProfile(data.educationLevel) &&
+             isValidVisualProfile(data.visualProfile) &&
+             isValidDateOrIsoString(data.scheduledDate) &&
+             isValidContestStatus(data.status) &&
+             (!('coverImageUrl' in data) || isValidMediaOrEmptyUrl(data.coverImageUrl, 750000)) &&
+             isValidContestMode(data.mode) &&
+             isValidEngineType(data.engineType) &&
+             isValidIdList(data.wordIds, 1000) &&
+             isValidIdList(data.participantIds, 500) &&
+             isValidContestRules(data.rules) &&
+             validString(data.ownerUid, 1, 128) &&
+             isValidIsoDateString(data.createdAt) &&
+             isValidIsoDateString(data.updatedAt);
+    }
+
+    function isValidWordAttempt(attempt) {
+      let allowed = [
+        'id', 'roundNumber', 'turnIndex', 'boardNumber', 'wordId',
+        'wordText', 'category', 'participantId', 'participantName',
+        'submittedAnswer', 'outcome', 'pointsAwarded', 'elapsedSeconds',
+        'moderatorNote', 'timestamp'
+      ];
+      let required = [
+        'id', 'roundNumber', 'turnIndex', 'wordId', 'wordText',
+        'category', 'submittedAnswer', 'outcome', 'pointsAwarded',
+        'elapsedSeconds', 'timestamp'
+      ];
+      return attempt is map &&
+             attempt.keys().hasOnly(allowed) &&
+             attempt.keys().hasAll(required) &&
+             validString(attempt.id, 1, 128) &&
+             attempt.roundNumber is int && attempt.roundNumber >= 1 && attempt.roundNumber <= 1000 &&
+             attempt.turnIndex is int && attempt.turnIndex >= 1 && attempt.turnIndex <= 5000 &&
+             (!('boardNumber' in attempt) ||
+              (attempt.boardNumber is int && attempt.boardNumber >= 1 && attempt.boardNumber <= 10000)) &&
+             validString(attempt.wordId, 1, 128) &&
+             validString(attempt.wordText, 1, 200) &&
+             validString(attempt.category, 1, 120) &&
+             (!('participantId' in attempt) || validString(attempt.participantId, 1, 128)) &&
+             (!('participantName' in attempt) || validString(attempt.participantName, 1, 200)) &&
+             validString(attempt.submittedAnswer, 0, 200) &&
+             isValidAttemptOutcome(attempt.outcome) &&
+             attempt.pointsAwarded is number && attempt.pointsAwarded >= -10000 && attempt.pointsAwarded <= 10000 &&
+             attempt.elapsedSeconds is number && attempt.elapsedSeconds >= 0 && attempt.elapsedSeconds <= 86400 &&
+             (!('moderatorNote' in attempt) || validString(attempt.moderatorNote, 0, 500)) &&
+             isValidIsoDateString(attempt.timestamp);
+    }
+
+    function isValidParticipantStanding(row) {
+      let keys = [
+        'participantId', 'participantName', 'groupOrGrade',
+        'totalPoints', 'correctCount', 'incorrectCount',
+        'skippedCount', 'averageTimeSeconds', 'rank'
+      ];
+      return row is map &&
+             row.keys().hasOnly(keys) &&
+             row.keys().hasAll(keys) &&
+             validString(row.participantId, 1, 128) &&
+             validString(row.participantName, 1, 200) &&
+             validString(row.groupOrGrade, 1, 100) &&
+             row.totalPoints is number && row.totalPoints >= -1000000 && row.totalPoints <= 1000000 &&
+             row.correctCount is int && row.correctCount >= 0 && row.correctCount <= 5000 &&
+             row.incorrectCount is int && row.incorrectCount >= 0 && row.incorrectCount <= 5000 &&
+             row.skippedCount is int && row.skippedCount >= 0 && row.skippedCount <= 5000 &&
+             row.averageTimeSeconds is number && row.averageTimeSeconds >= 0 && row.averageTimeSeconds <= 86400 &&
+             row.rank is int && row.rank >= 1 && row.rank <= 5000;
+    }
+
+    function isValidResult(docId) {
+      let data = request.resource.data;
+      let allowed = [
+        'id', 'institutionId', 'contestId', 'contestName', 'category',
+        'engineType', 'startedAt', 'finishedAt', 'status',
+        'attempts', 'standings', 'winnerIds', 'ownerUid'
+      ];
+      let required = [
+        'id', 'institutionId', 'contestId', 'contestName', 'category',
+        'engineType', 'startedAt', 'status',
+        'attempts', 'standings', 'winnerIds', 'ownerUid'
+      ];
+      return hasOnlyAllowedFields(allowed) &&
+             hasRequiredFields(required) &&
+             validString(data.id, 1, 128) &&
+             data.id == docId &&
+             validString(data.institutionId, 1, 128) &&
+             validString(data.contestId, 1, 128) &&
+             validString(data.contestName, 1, 200) &&
+             validString(data.category, 1, 120) &&
+             isValidEngineType(data.engineType) &&
+             isValidIsoDateString(data.startedAt) &&
+             (!('finishedAt' in data) || isValidIsoDateString(data.finishedAt)) &&
+             isValidResultStatus(data.status) &&
+             data.attempts is list &&
+             data.attempts.size() <= 2000 &&
+             (data.attempts.size() == 0 ||
+              (isValidWordAttempt(data.attempts[0]) &&
+               isValidWordAttempt(data.attempts[data.attempts.size() - 1]))) &&
+             data.standings is list &&
+             data.standings.size() <= 500 &&
+             (data.standings.size() == 0 ||
+              (isValidParticipantStanding(data.standings[0]) &&
+               isValidParticipantStanding(data.standings[data.standings.size() - 1]))) &&
+             isValidIdList(data.winnerIds, 100) &&
+             validString(data.ownerUid, 1, 128);
+    }
+
+    function isValidSettings(docId) {
+      let data = request.resource.data;
+      let keys = [
+        'id', 'activeInstitutionId', 'defaultVisualProfile',
+        'musicEnabled', 'sfxEnabled', 'musicVolume', 'sfxVolume',
+        'reducedMotion', 'highContrast', 'schemaVersion',
+        'ownerUid', 'updatedAt'
+      ];
+      return hasOnlyAllowedFields(keys) &&
+             hasRequiredFields(keys) &&
+             validString(data.id, 1, 128) &&
+             data.id == docId &&
+             validString(data.activeInstitutionId, 1, 128) &&
+             isValidVisualProfile(data.defaultVisualProfile) &&
+             data.musicEnabled is bool &&
+             data.sfxEnabled is bool &&
+             data.musicVolume is number && data.musicVolume >= 0 && data.musicVolume <= 1 &&
+             data.sfxVolume is number && data.sfxVolume >= 0 && data.sfxVolume <= 1 &&
+             data.reducedMotion is bool &&
+             data.highContrast is bool &&
+             data.schemaVersion is int && data.schemaVersion >= 1 && data.schemaVersion <= 100 &&
+             validString(data.ownerUid, 1, 128) &&
+             isValidIsoDateString(data.updatedAt);
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    match /institutions/{docId} {
+      allow read: if isDocOwner();
+      allow create: if isAuthenticated() &&
+                       uidUnchanged() &&
+                       isValidInstitution(docId);
+      allow update: if isDocOwner() &&
+                       uidNotModified() &&
+                       areImmutableFieldsUnchanged(['id', 'ownerUid', 'createdAt']) &&
+                       isValidInstitution(docId);
+      allow delete: if isDocOwner();
+    }
+
+    match /words/{docId} {
+      allow read: if isDocOwner();
+      allow create: if isAuthenticated() &&
+                       uidUnchanged() &&
+                       isValidWord(docId);
+      allow update: if isDocOwner() &&
+                       uidNotModified() &&
+                       areImmutableFieldsUnchanged(['id', 'institutionId', 'ownerUid', 'createdAt']) &&
+                       isValidWord(docId);
+      allow delete: if isDocOwner();
+    }
+
+    match /participants/{docId} {
+      allow read: if isDocOwner();
+      allow create: if isAuthenticated() &&
+                       uidUnchanged() &&
+                       isValidParticipant(docId);
+      allow update: if isDocOwner() &&
+                       uidNotModified() &&
+                       areImmutableFieldsUnchanged(['id', 'institutionId', 'ownerUid', 'createdAt']) &&
+                       isValidParticipant(docId);
+      allow delete: if isDocOwner();
+    }
+
+    match /contests/{docId} {
+      allow read: if isDocOwner();
+      allow create: if isAuthenticated() &&
+                       uidUnchanged() &&
+                       isValidContest(docId);
+      allow update: if isDocOwner() &&
+                       uidNotModified() &&
+                       areImmutableFieldsUnchanged(['id', 'institutionId', 'ownerUid', 'createdAt']) &&
+                       isValidContest(docId);
+      allow delete: if isDocOwner();
+    }
+
+    match /results/{docId} {
+      allow read: if isDocOwner();
+      allow create: if isAuthenticated() &&
+                       uidUnchanged() &&
+                       isValidResult(docId);
+      allow update: if isDocOwner() &&
+                       uidNotModified() &&
+                       areImmutableFieldsUnchanged(['id', 'institutionId', 'contestId', 'ownerUid', 'startedAt']) &&
+                       isValidResult(docId);
+      allow delete: if isDocOwner();
+    }
+
+    match /settings/{docId} {
+      // Allow get on the user's deterministic settings doc before initial creation
+      allow read: if isAuthenticated() &&
+                     (docId == 'settings_' + request.auth.uid || isDocOwner());
+      allow create: if isAuthenticated() &&
+                       uidUnchanged() &&
+                       isValidSettings(docId);
+      allow update: if isDocOwner() &&
+                       uidNotModified() &&
+                       areImmutableFieldsUnchanged(['id', 'ownerUid']) &&
+                       isValidSettings(docId);
+      allow delete: if isDocOwner();
+    }
+
+    // Default deny for any unmatched path
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

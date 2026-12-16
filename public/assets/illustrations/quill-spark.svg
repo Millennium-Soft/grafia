@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 180" fill="none" role="img" aria-label="Pluma de escritura Grafía">
+  <circle cx="90" cy="90" r="72" fill="#EDE9FE" />
+  <path d="M52 132L64 98L118 44C125 37 136 37 142 43C148 49 148 60 141 67L87 121L52 132Z" fill="#4F46E5" />
+  <path d="M52 132L64 98L87 121L52 132Z" fill="#F59E0B" />
+  <path d="M52 132L61 124L59 130L52 132Z" fill="#1E293B" />
+  <path d="M108 54L131 77" stroke="#A5B4FC" stroke-width="4" stroke-linecap="round" />
+  <path d="M40 142H136" stroke="#8B5CF6" stroke-width="5" stroke-linecap="round" stroke-dasharray="10 8" />
+  <circle cx="48" cy="56" r="6" fill="#F59E0B" />
+  <circle cx="136" cy="124" r="5" fill="#10B981" />
+</svg>
